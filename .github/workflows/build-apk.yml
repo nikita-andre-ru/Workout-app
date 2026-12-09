@@ -68,21 +68,25 @@ jobs:
           RAW_LEN=${#KEYSTORE_BASE64}
           echo "Raw secret length: $RAW_LEN chars"
 
-          # Декодирование через python — умеет пропускать мусор и чинить пробелы→'+'
-          python3 - "$KEYSTORE_BASE64" > android/app/release.keystore <<'PY'
-          import sys, base64, re
-          s = sys.argv[1]
-          # Убираем все whitespace
-          s = re.sub(r'\s+', '', s)
-          # Если где-то '+' стал пробелом, после strip будет пропущен — попробуем
-          # восстановить длину через паддинг. base64 должен быть кратен 4.
-          if len(s) % 4:
-              s += '=' * (4 - len(s) % 4)
-          # validate: если есть недопустимые символы — заменим url-safe варианты
-          s = s.replace('-', '+').replace('_', '/')
+          # Декодирование через python — выкидываем ВСЁ, что не входит в алфавит base64
+          # (юникод-мусор из буфера, невидимые символы, whitespace и т.п.)
+          python3 - > android/app/release.keystore << 'PY'
+          import sys, os, base64, re
+          raw = os.environ.get('KEYSTORE_BASE64', '')
+          # кодируем в latin-1 чтобы не падать на не-ASCII, потом фильтруем
+          raw_bytes = raw.encode('utf-8', errors='replace').decode('utf-8', errors='ignore')
+          # Оставляем только символы алфавита base64 (включая url-safe)
+          clean = re.sub(r'[^A-Za-z0-9+/=_-]', '', raw_bytes)
+          # url-safe → standard
+          clean = clean.replace('-', '+').replace('_', '/')
+          # паддинг
+          if len(clean) % 4:
+              clean += '=' * (4 - len(clean) % 4)
+          print(f"Cleaned base64 length: {len(clean)} (expected ~3694)", file=sys.stderr)
           try:
-              data = base64.b64decode(s, validate=False)
+              data = base64.b64decode(clean, validate=False)
               sys.stdout.buffer.write(data)
+              print(f"Decoded {len(data)} bytes", file=sys.stderr)
           except Exception as e:
               print(f"ERROR: {e}", file=sys.stderr)
               sys.exit(2)
