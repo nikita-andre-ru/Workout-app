@@ -2005,8 +2005,9 @@ const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // раз в 6 часов
 if(!state.updates) state.updates = { autoCheck:true, lastCheck:0, dismissedBuild:null };
 
 async function checkForUpdate(manual=false){
-  if(!REPO || CURRENT_BUILD === '__BUILD_ID__' || CURRENT_BUILD === 'dev'){
-    if(manual) toast('Это dev-сборка, обновления отключены');
+  // Dev/PWA-сборка — build-id не инжектится, обновления через GitHub недоступны
+  if(!REPO || !/^build-\d{8}-\d{4}$/.test(CURRENT_BUILD)){
+    if(manual) toast('Dev-сборка, обновления только из APK');
     return null;
   }
   try{
@@ -2073,8 +2074,9 @@ setTimeout(()=>{
 document.getElementById('headerAction').addEventListener('click', openSettings);
 
 function openSettings(){
-  const buildLabel = CURRENT_BUILD === '__BUILD_ID__' ? 'dev' : CURRENT_BUILD;
-  const dateLabel = BUILD_DATE && BUILD_DATE !== '__BUILD_DATE__' ? BUILD_DATE : '—';
+  const isRealBuild = /^build-\d{8}-\d{4}$/.test(CURRENT_BUILD);
+  const buildLabel = isRealBuild ? CURRENT_BUILD : 'dev';
+  const dateLabel = isRealBuild && BUILD_DATE ? BUILD_DATE : '—';
 
   openModal(`
     <h3>⚙️ Настройки</h3>
