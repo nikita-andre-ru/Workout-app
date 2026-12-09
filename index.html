@@ -1680,12 +1680,50 @@ function makeNotifId(remId, weekday){
   return Math.abs((remId % 200000000) * 10 + weekday);
 }
 
+async function nativeCheckPerm(){
+  if(!LN) return 'unavailable';
+  try{
+    const res = await LN.checkPermissions();
+    return res.display; // 'granted' | 'denied' | 'prompt' | 'prompt-with-rationale'
+  }catch(e){ return 'unknown'; }
+}
+
 async function nativeRequestPerm(){
   if(!LN) return false;
   try{
+    // Сначала проверяем — может уже granted
+    const check = await LN.checkPermissions();
+    if(check.display === 'granted') return true;
+    // Запрашиваем
     const res = await LN.requestPermissions();
     return res.display === 'granted';
-  }catch(e){ return false; }
+  }catch(e){
+    console.error('requestPermissions failed', e);
+    return false;
+  }
+}
+
+async function nativeTestNotification(){
+  if(!LN) { toast('Нужен APK, в браузере нельзя'); return; }
+  const ok = await nativeRequestPerm();
+  if(!ok){ toast('⚠ Нет разрешения на уведомления'); return; }
+  try{
+    const triggerAt = new Date(Date.now() + 10000);
+    await LN.schedule({
+      notifications: [{
+        id: 999999,
+        title: '💪 Тест уведомлений',
+        body: 'Если ты это видишь — всё работает! Напоминания будут приходить так же.',
+        schedule: { at: triggerAt, allowWhileIdle: true },
+        smallIcon: 'ic_launcher',
+        iconColor: '#f97316',
+        channelId: 'workout-reminders',
+      }]
+    });
+    toast('Уведомление придёт через 10 сек. Закрой приложение!');
+  }catch(e){
+    toast('Ошибка: ' + e.message);
+  }
 }
 
 async function nativeScheduleReminder(r){
@@ -1749,17 +1787,43 @@ async function nativeSyncAll(){
   }catch(e){ console.error('nativeSyncAll failed', e); }
 }
 
-// Инициализация: запросить разрешения и синхронизировать (с задержкой, чтобы Capacitor успел загрузить плагины)
-if(IS_NATIVE){
-  setTimeout(async ()=>{
-    // Ждём загрузки плагинов
-    if(!window.Capacitor.Plugins.LocalNotifications){
-      console.warn('LocalNotifications plugin not loaded yet');
-      return;
-    }
-    await nativeRequestPerm();
+// Проверяем разрешения при каждом запуске/возврате в приложение
+async function onAppOpen(){
+  if(!IS_NATIVE || !LN) return;
+  const perm = await nativeCheckPerm();
+  state.notifPermState = perm;
+  save();
+  if(perm === 'granted'){
+    // Синхронизируем все напоминания с OS (на случай если что-то потерялось)
     await nativeSyncAll();
-  }, 1500);
+  } else if(perm === 'prompt' || perm === 'prompt-with-rationale'){
+    // Ещё не спрашивали — спросим один раз тихо
+    await nativeRequestPerm();
+    // Если согласились — синхронизируем
+    const newPerm = await nativeCheckPerm();
+    state.notifPermState = newPerm;
+    save();
+    if(newPerm === 'granted') await nativeSyncAll();
+  }
+  // Если 'denied' — не долбим системными запросами, покажем баннер в UI напоминаний
+  // (пользователь уже отказал, повторный запрос не покажется)
+}
+
+if(IS_NATIVE){
+  // Первый запуск — ждём загрузки плагинов
+  setTimeout(() => onAppOpen(), 1500);
+
+  // Проверяем при возврате в приложение из фона
+  document.addEventListener('visibilitychange', () => {
+    if(document.visibilityState === 'visible') onAppOpen();
+  });
+
+  // Capacitor App plugin тоже даёт события, если он подключен
+  if(window.Capacitor.Plugins.App){
+    window.Capacitor.Plugins.App.addListener('appStateChange', (s) => {
+      if(s.isActive) onAppOpen();
+    });
+  }
 }
 
 const DAY_NAMES = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
@@ -1771,21 +1835,82 @@ function formatDays(days){
   return days.sort().map(d=>DAY_NAMES[d]).join(', ');
 }
 
-function renderReminders(){
+async function renderNotifStatus(){
   const status = document.getElementById('notifStatus');
   if(IS_NATIVE){
-    status.innerHTML = `<div class="notif-status ok">✓ Системные уведомления активны — приходят даже когда приложение закрыто</div>`;
+    const perm = await nativeCheckPerm();
+    let pending = [];
+    try{ const r = await LN.getPending(); pending = r.notifications || []; }catch(e){}
+
+    if(perm === 'granted'){
+      status.innerHTML = `
+        <div class="notif-status ok" style="flex-direction:column;align-items:stretch;gap:10px">
+          <div>✓ Системные уведомления активны (${pending.length} запланировано)</div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-sm btn-primary" style="flex:1" id="btnTestNotif">🔔 Тест (10 сек)</button>
+            <button class="btn btn-sm btn-ghost" id="btnResync">🔄 Переcинхронизировать</button>
+          </div>
+          <div style="font-size:11px;color:var(--text-dim);line-height:1.4">
+            <b>Если уведомления всё равно не приходят:</b><br>
+            1. Настройки Android → Приложения → <b>Моя тренировка</b> → Батарея → <b>Без ограничений</b><br>
+            2. (Android 12+) Там же → Специальные разрешения → <b>Будильники и напоминания</b> → разрешить
+          </div>
+        </div>`;
+    } else if(perm === 'denied'){
+      status.innerHTML = `
+        <div class="notif-status warn" style="flex-direction:column;align-items:stretch;gap:10px">
+          <div>⚠ Уведомления запрещены в Android. Системный запрос больше не покажется.</div>
+          <div style="font-size:12px;line-height:1.4">
+            <b>Включи вручную:</b><br>
+            Настройки Android → Приложения → <b>Моя тренировка</b> → <b>Уведомления</b> → включи
+          </div>
+          <button class="btn btn-sm btn-primary" id="btnOpenSettings">Открыть настройки приложения</button>
+        </div>`;
+    } else {
+      status.innerHTML = `
+        <div class="notif-status warn" style="flex-direction:column;align-items:stretch;gap:10px">
+          <div>⚠ Нужно разрешить уведомления в Android</div>
+          <button class="btn btn-sm btn-primary" id="btnReqPerm">Разрешить уведомления</button>
+        </div>`;
+    }
+
+    const btnTest = document.getElementById('btnTestNotif');
+    if(btnTest) btnTest.onclick = nativeTestNotification;
+    const btnResync = document.getElementById('btnResync');
+    if(btnResync) btnResync.onclick = async ()=>{ await nativeSyncAll(); toast('Переcинхронизировано'); renderNotifStatus(); };
+    const btnReq = document.getElementById('btnReqPerm');
+    if(btnReq) btnReq.onclick = async ()=>{
+      const ok = await nativeRequestPerm();
+      if(ok){ await nativeSyncAll(); toast('Разрешено ✓'); }
+      renderNotifStatus();
+    };
+    const btnSettings = document.getElementById('btnOpenSettings');
+    if(btnSettings) btnSettings.onclick = async ()=>{
+      // Открываем системные настройки приложения
+      try{
+        if(window.Capacitor.Plugins.App && window.Capacitor.Plugins.App.openSettings){
+          await window.Capacitor.Plugins.App.openSettings();
+        } else {
+          // Fallback — обычный intent через Capacitor Browser
+          toast('Открой: Настройки → Приложения → Моя тренировка → Уведомления');
+        }
+      }catch(e){ toast('Открой настройки Android вручную'); }
+    };
   } else if('Notification' in window){
     if(Notification.permission==='granted'){
-      status.innerHTML = `<div class="notif-status warn">⚠ Web-уведомления работают только пока открыто приложение. Для фоновых уведомлений установи APK с GitHub.</div>`;
+      status.innerHTML = `<div class="notif-status warn">⚠ Web-уведомления работают только пока открыто приложение. Для фоновых — установи APK.</div>`;
     } else if(Notification.permission==='denied'){
       status.innerHTML = `<div class="notif-status warn">⚠ Уведомления заблокированы. Разреши их в настройках браузера.</div>`;
     } else {
-      status.innerHTML = `<div class="notif-status warn">⚠ Разреши уведомления, чтобы получать напоминания <button class="btn btn-sm btn-primary" style="margin-left:auto" onclick="requestNotifPerm()">Включить</button></div>`;
+      status.innerHTML = `<div class="notif-status warn">⚠ Разреши уведомления <button class="btn btn-sm btn-primary" style="margin-left:auto" onclick="requestNotifPerm()">Включить</button></div>`;
     }
   } else {
     status.innerHTML = `<div class="notif-status warn">Браузер не поддерживает уведомления.</div>`;
   }
+}
+
+function renderReminders(){
+  renderNotifStatus();
 
   const list = document.getElementById('remList');
   if(state.reminders.length===0){
