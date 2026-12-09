@@ -1,0 +1,11 @@
+{
+  "appId": "ru.nikitaandre.workout",
+  "appName": "Моя тренировка",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#0a0e1aff"
+  }
+}

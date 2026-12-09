@@ -1,0 +1,120 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install npm dependencies
+        run: npm ci || npm install
+
+      - name: Prepare web assets (copy to www/)
+        run: |
+          mkdir -p www
+          cp index.html www/
+          cp sw.js www/
+          cp manifest.json www/
+          cp icon-192.png www/
+          cp icon-512.png www/
+
+      - name: Add Android platform
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Decode keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
+            echo "KEYSTORE_READY=1" >> $GITHUB_ENV
+          else
+            echo "KEYSTORE_READY=0" >> $GITHUB_ENV
+            echo "::warning::KEYSTORE_BASE64 secret not set — APK will be built unsigned"
+          fi
+
+      - name: Build release APK
+        working-directory: android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          if [ "$KEYSTORE_READY" = "1" ]; then
+            ./gradlew assembleRelease \
+              -Pandroid.injected.signing.store.file=$(pwd)/app/release.keystore \
+              -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+          else
+            ./gradlew assembleRelease || ./gradlew assembleDebug
+          fi
+
+      - name: Find APK
+        id: find_apk
+        run: |
+          APK=$(find android/app/build/outputs/apk -name "*.apk" | head -n1)
+          echo "apk_path=$APK" >> $GITHUB_OUTPUT
+          cp "$APK" workout-app.apk
+          echo "Built: $APK"
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: workout-app.apk
+          path: workout-app.apk
+          retention-days: 30
+
+      - name: Generate release tag
+        id: tag
+        run: |
+          TAG="build-$(date +'%Y%m%d-%H%M')"
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "date=$(date +'%Y-%m-%d %H:%M')" >> $GITHUB_OUTPUT
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.tag }}
+          name: Workout App ${{ steps.tag.outputs.tag }}
+          body: |
+            Автоматическая сборка APK от ${{ steps.tag.outputs.date }}.
+
+            **Как установить:** скачай `workout-app.apk` ниже и открой на телефоне. Разреши установку из неизвестных источников, если попросит.
+
+            Коммит: ${{ github.sha }}
+          files: workout-app.apk
+          make_latest: true
+          draft: false
+          prerelease: false

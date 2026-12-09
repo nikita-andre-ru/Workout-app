@@ -1,0 +1,1850 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Тренировка">
+<title>Моя тренировка</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="app-version" content="1.0.0">
+<style>
+:root{
+  --bg:#0a0e1a;
+  --bg-card:#141b2d;
+  --bg-elev:#1c2740;
+  --border:#223049;
+  --text:#e8ecf4;
+  --text-dim:#8a94a8;
+  --text-faint:#5a6478;
+  --accent:#f97316;
+  --accent-dim:#c2410c;
+  --success:#10b981;
+  --danger:#ef4444;
+  --warning:#f59e0b;
+  --info:#3b82f6;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bot:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:var(--bg);color:var(--text);
+  font-size:16px;line-height:1.4;
+  -webkit-font-smoothing:antialiased;
+  user-select:none;
+}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+button{background:none;border:none;cursor:pointer;color:inherit}
+input,textarea{user-select:text}
+
+#app{
+  display:flex;flex-direction:column;
+  height:100dvh;max-width:480px;margin:0 auto;
+  background:var(--bg);
+  position:relative;
+}
+
+/* ---------- Header ---------- */
+header{
+  padding:calc(var(--safe-top) + 14px) 20px 14px;
+  display:flex;align-items:center;justify-content:space-between;
+  background:var(--bg);
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+header h1{font-size:20px;font-weight:700;letter-spacing:-0.3px}
+header .sub{font-size:12px;color:var(--text-dim);margin-top:2px;font-weight:400}
+header .ico-btn{
+  width:38px;height:38px;border-radius:12px;background:var(--bg-elev);
+  display:flex;align-items:center;justify-content:center;font-size:18px;
+}
+
+/* ---------- Content ---------- */
+main{
+  flex:1;overflow-y:auto;overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;
+  padding:16px 16px calc(var(--safe-bot) + 90px);
+}
+main::-webkit-scrollbar{width:0}
+
+.view{display:none;animation:fadeIn 0.25s ease}
+.view.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* ---------- Bottom nav ---------- */
+nav.tabs{
+  position:absolute;bottom:0;left:0;right:0;
+  display:flex;background:rgba(10,14,26,0.95);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-top:1px solid var(--border);
+  padding:8px 4px calc(var(--safe-bot) + 8px);
+  z-index:10;
+}
+nav.tabs button{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:6px 4px;border-radius:12px;color:var(--text-dim);
+  transition:color 0.15s;
+}
+nav.tabs button.active{color:var(--accent)}
+nav.tabs .ico{font-size:22px;line-height:1}
+nav.tabs .lbl{font-size:10px;font-weight:600;letter-spacing:0.2px}
+
+/* ---------- Cards & common ---------- */
+.card{
+  background:var(--bg-card);border-radius:16px;padding:16px;margin-bottom:12px;
+  border:1px solid var(--border);
+}
+.card-row{display:flex;align-items:center;gap:12px}
+.section-title{
+  font-size:13px;font-weight:700;color:var(--text-dim);
+  text-transform:uppercase;letter-spacing:0.8px;
+  margin:20px 4px 10px;
+}
+.section-title:first-child{margin-top:4px}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:14px 20px;border-radius:14px;font-weight:600;font-size:15px;
+  background:var(--bg-elev);color:var(--text);
+  transition:transform 0.08s,background 0.15s;
+  min-height:48px;
+}
+.btn:active{transform:scale(0.97)}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:active{background:var(--accent-dim)}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-success{background:var(--success);color:#fff}
+.btn-ghost{background:transparent;border:1px solid var(--border)}
+.btn-full{width:100%}
+.btn-sm{padding:8px 14px;font-size:13px;min-height:36px}
+
+.input, select, textarea{
+  width:100%;padding:12px 14px;border-radius:12px;
+  background:var(--bg-elev);border:1px solid var(--border);
+  color:var(--text);font-size:15px;
+  -webkit-appearance:none;appearance:none;
+}
+.input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+textarea{resize:vertical;min-height:70px;font-family:inherit}
+label.field{display:block;margin-bottom:12px}
+label.field > span{display:block;font-size:12px;color:var(--text-dim);margin-bottom:6px;font-weight:600;letter-spacing:0.3px;text-transform:uppercase}
+
+/* Number stepper */
+.stepper{display:flex;align-items:center;background:var(--bg-elev);border-radius:12px;border:1px solid var(--border);overflow:hidden}
+.stepper button{width:44px;height:44px;font-size:22px;color:var(--accent);font-weight:400}
+.stepper button:active{background:var(--border)}
+.stepper .val{flex:1;text-align:center;font-weight:700;font-size:18px}
+.stepper .unit{color:var(--text-dim);font-size:13px;margin-left:4px;font-weight:500}
+
+/* Chip */
+.chip{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:5px 10px;border-radius:999px;font-size:11px;font-weight:600;
+  background:var(--bg-elev);color:var(--text-dim);
+  text-transform:uppercase;letter-spacing:0.4px;
+}
+.chip.endurance{background:rgba(239,68,68,0.15);color:#fca5a5}
+.chip.back{background:rgba(59,130,246,0.15);color:#93c5fd}
+.chip.flex{background:rgba(16,185,129,0.15);color:#6ee7b7}
+.chip.office{background:rgba(245,158,11,0.15);color:#fcd34d}
+.chip.core{background:rgba(168,85,247,0.15);color:#d8b4fe}
+
+/* ---------- HOME ---------- */
+.hero{
+  background:linear-gradient(135deg,#1c2740 0%,#141b2d 100%);
+  border-radius:20px;padding:20px;margin-bottom:16px;
+  border:1px solid var(--border);
+  position:relative;overflow:hidden;
+}
+.hero::before{
+  content:"";position:absolute;top:-40px;right:-40px;
+  width:140px;height:140px;border-radius:50%;
+  background:radial-gradient(circle,rgba(249,115,22,0.25),transparent 70%);
+}
+.hero h2{font-size:22px;font-weight:700;margin-bottom:4px;letter-spacing:-0.4px;position:relative}
+.hero p{color:var(--text-dim);font-size:14px;position:relative}
+
+.quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px}
+.quick-tile{
+  background:var(--bg-card);border:1px solid var(--border);
+  border-radius:14px;padding:14px;text-align:left;
+  display:flex;flex-direction:column;gap:6px;
+  transition:transform 0.08s;
+}
+.quick-tile:active{transform:scale(0.97)}
+.quick-tile .ico{font-size:24px}
+.quick-tile .ttl{font-weight:700;font-size:14px}
+.quick-tile .desc{font-size:11px;color:var(--text-dim);line-height:1.3}
+
+.stat-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px}
+.stat-cell{background:var(--bg-card);border:1px solid var(--border);border-radius:14px;padding:12px;text-align:center}
+.stat-cell .num{font-size:22px;font-weight:700;color:var(--accent)}
+.stat-cell .lbl{font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;margin-top:2px;font-weight:600}
+
+.reminder-item{
+  background:var(--bg-card);border:1px solid var(--border);
+  border-radius:14px;padding:12px 14px;margin-bottom:8px;
+  display:flex;align-items:center;gap:12px;
+}
+.reminder-item .time{font-weight:700;font-size:18px;color:var(--accent);width:60px;flex-shrink:0}
+.reminder-item .info{flex:1;min-width:0}
+.reminder-item .info .t{font-weight:600;font-size:14px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reminder-item .info .d{font-size:11px;color:var(--text-dim)}
+
+/* ---------- TIMER ---------- */
+.timer-setup .card{display:flex;flex-direction:column;gap:14px}
+.timer-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+.timer-run{
+  position:fixed;top:0;left:0;right:0;bottom:0;
+  background:var(--bg);z-index:100;
+  display:none;flex-direction:column;
+  padding:calc(var(--safe-top) + 16px) 20px calc(var(--safe-bot) + 20px);
+  max-width:480px;margin:0 auto;
+}
+.timer-run.active{display:flex}
+.timer-run.phase-rest{background:#0d1a1a}
+.timer-run.phase-work{background:#1a1008}
+
+.timer-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.timer-top .quit{color:var(--text-dim);font-size:24px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:var(--bg-elev)}
+
+.timer-phase{text-align:center;font-size:14px;font-weight:700;color:var(--text-dim);text-transform:uppercase;letter-spacing:2px;margin-bottom:8px}
+.timer-exercise{text-align:center;font-size:24px;font-weight:700;margin-bottom:4px;min-height:32px;line-height:1.2}
+.timer-round-info{text-align:center;font-size:13px;color:var(--text-dim);margin-bottom:24px}
+
+.timer-ring-wrap{flex:1;display:flex;align-items:center;justify-content:center;position:relative}
+.timer-ring{width:min(85vw,320px);aspect-ratio:1;position:relative}
+.timer-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.timer-ring circle{fill:none;stroke-width:8;stroke-linecap:round}
+.timer-ring .bg-ring{stroke:var(--bg-elev)}
+.timer-ring .fg-ring{stroke:var(--accent);transition:stroke-dashoffset 1s linear;stroke-dasharray:1000}
+.phase-rest .timer-ring .fg-ring{stroke:var(--success)}
+.timer-content{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.timer-content .big{font-size:72px;font-weight:200;line-height:1;letter-spacing:-3px;font-variant-numeric:tabular-nums}
+.timer-content .small{font-size:14px;color:var(--text-dim);margin-top:8px;text-transform:uppercase;letter-spacing:1px;font-weight:600}
+
+.timer-controls{display:flex;gap:12px;margin-top:20px}
+.timer-controls .btn{flex:1;height:60px;font-size:16px}
+.timer-controls .main-btn{background:var(--accent);color:#fff;font-size:18px}
+
+/* ---------- COUNTER ---------- */
+.counter-main{text-align:center;padding:20px 0}
+.counter-exercise{
+  background:var(--bg-card);border:1px solid var(--border);
+  border-radius:16px;padding:14px;margin-bottom:16px;
+  display:flex;align-items:center;gap:12px;
+}
+.counter-exercise .name{flex:1;font-weight:600;text-align:left}
+.counter-tap{
+  width:min(80vw,280px);height:min(80vw,280px);
+  margin:20px auto;border-radius:50%;
+  background:radial-gradient(circle at 30% 30%,#fb923c,#ea580c);
+  box-shadow:0 20px 50px -10px rgba(249,115,22,0.6),inset 0 2px 20px rgba(255,255,255,0.1);
+  display:flex;align-items:center;justify-content:center;
+  color:#fff;font-size:88px;font-weight:200;
+  transition:transform 0.1s,box-shadow 0.1s;
+  font-variant-numeric:tabular-nums;
+  cursor:pointer;user-select:none;
+}
+.counter-tap:active{transform:scale(0.95);box-shadow:0 10px 30px -10px rgba(249,115,22,0.5)}
+.counter-hint{color:var(--text-dim);font-size:13px;margin:12px 0 20px}
+.counter-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+.counter-log{margin-top:20px}
+.log-entry{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:10px 14px;background:var(--bg-card);border:1px solid var(--border);
+  border-radius:12px;margin-bottom:6px;
+}
+.log-entry .l-name{font-weight:600;font-size:14px}
+.log-entry .l-count{color:var(--accent);font-weight:700;font-size:16px}
+.log-entry .l-time{font-size:11px;color:var(--text-faint);margin-top:2px}
+
+/* ---------- LIBRARY ---------- */
+.filter-row{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;margin:-4px -16px 10px;padding-left:16px;padding-right:16px;scrollbar-width:none}
+.filter-row::-webkit-scrollbar{display:none}
+.filter-chip{
+  padding:8px 14px;border-radius:999px;background:var(--bg-card);
+  border:1px solid var(--border);font-size:13px;font-weight:600;
+  white-space:nowrap;color:var(--text-dim);flex-shrink:0;
+}
+.filter-chip.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+.exercise-card{
+  background:var(--bg-card);border:1px solid var(--border);
+  border-radius:14px;padding:14px;margin-bottom:10px;
+}
+.exercise-card .ex-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:8px}
+.exercise-card .ex-name{flex:1;font-weight:700;font-size:16px;letter-spacing:-0.2px}
+.exercise-card .ex-desc{color:var(--text-dim);font-size:13px;line-height:1.4;margin-bottom:10px}
+.exercise-card .ex-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+.video-wrap{position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:10px;margin:10px 0;background:#000}
+.video-wrap iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}
+.no-video{background:var(--bg-elev);border:1px dashed var(--border);border-radius:10px;padding:16px;text-align:center;color:var(--text-dim);font-size:13px;margin:8px 0}
+
+/* ---------- MODAL ---------- */
+.modal-bg{
+  position:fixed;inset:0;background:rgba(0,0,0,0.65);
+  display:none;align-items:flex-end;justify-content:center;z-index:200;
+  backdrop-filter:blur(4px);
+}
+.modal-bg.active{display:flex;animation:fadeIn 0.2s}
+.modal{
+  width:100%;max-width:480px;background:var(--bg-card);
+  border-radius:20px 20px 0 0;max-height:85vh;overflow-y:auto;
+  padding:16px 20px calc(var(--safe-bot) + 20px);
+  animation:slideUp 0.25s ease;
+}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:none}}
+.modal-handle{width:40px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 14px}
+.modal h3{font-size:18px;font-weight:700;margin-bottom:14px}
+.modal-actions{display:flex;gap:10px;margin-top:16px}
+.modal-actions .btn{flex:1}
+
+/* ---------- PROGRAMS ---------- */
+.program-card{
+  background:var(--bg-card);border:1px solid var(--border);
+  border-radius:16px;padding:16px;margin-bottom:12px;
+}
+.program-card.featured{
+  background:linear-gradient(135deg,rgba(249,115,22,0.15),rgba(239,68,68,0.08));
+  border-color:rgba(249,115,22,0.3);
+}
+.program-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;gap:10px}
+.program-name{font-weight:700;font-size:16px;letter-spacing:-0.2px}
+.program-meta{font-size:12px;color:var(--text-dim);margin-top:2px}
+.program-exercises{font-size:13px;color:var(--text-dim);line-height:1.5;margin:10px 0 12px}
+.program-exercises .pe{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border)}
+.program-exercises .pe:last-child{border-bottom:none}
+.program-exercises .pe-reps{color:var(--accent);font-weight:600}
+
+/* ---------- REMINDERS ---------- */
+.day-toggle{display:flex;gap:6px;margin:6px 0 2px}
+.day-toggle button{
+  flex:1;padding:10px 0;border-radius:10px;background:var(--bg-elev);
+  border:1px solid var(--border);font-weight:700;font-size:12px;color:var(--text-dim);
+}
+.day-toggle button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+.rem-card{
+  background:var(--bg-card);border:1px solid var(--border);
+  border-radius:14px;padding:14px;margin-bottom:10px;
+  display:flex;align-items:center;gap:12px;
+}
+.rem-time{font-weight:700;font-size:22px;color:var(--accent);font-variant-numeric:tabular-nums}
+.rem-info{flex:1;min-width:0}
+.rem-title{font-weight:600;font-size:14px;margin-bottom:2px}
+.rem-days{font-size:11px;color:var(--text-dim);letter-spacing:0.5px}
+.rem-toggle{
+  width:44px;height:26px;border-radius:999px;background:var(--bg-elev);position:relative;
+  transition:background 0.2s;border:1px solid var(--border);
+}
+.rem-toggle.on{background:var(--success);border-color:var(--success)}
+.rem-toggle::after{
+  content:"";position:absolute;top:2px;left:2px;
+  width:20px;height:20px;border-radius:50%;background:#fff;
+  transition:transform 0.2s;
+}
+.rem-toggle.on::after{transform:translateX(18px)}
+.rem-del{color:var(--danger);font-size:18px;padding:6px 10px}
+
+.notif-status{
+  background:var(--bg-elev);border-radius:12px;padding:12px;margin-bottom:12px;
+  display:flex;align-items:center;gap:10px;font-size:13px;
+}
+.notif-status.ok{background:rgba(16,185,129,0.1);color:#6ee7b7}
+.notif-status.warn{background:rgba(245,158,11,0.1);color:#fcd34d}
+
+/* ---------- FAB ---------- */
+.fab{
+  position:absolute;bottom:calc(var(--safe-bot) + 80px);right:16px;
+  width:56px;height:56px;border-radius:50%;
+  background:var(--accent);color:#fff;font-size:28px;
+  box-shadow:0 10px 25px -5px rgba(249,115,22,0.5);
+  display:flex;align-items:center;justify-content:center;
+  z-index:5;
+}
+.fab:active{transform:scale(0.92)}
+
+.empty{
+  text-align:center;padding:40px 20px;color:var(--text-dim);
+}
+.empty .ico{font-size:48px;margin-bottom:12px;opacity:0.4}
+
+/* ---------- Toast ---------- */
+.toast{
+  position:fixed;bottom:calc(var(--safe-bot) + 100px);left:50%;
+  transform:translateX(-50%) translateY(20px);
+  background:var(--bg-elev);color:#fff;
+  padding:12px 20px;border-radius:999px;font-size:14px;
+  border:1px solid var(--border);
+  opacity:0;transition:all 0.3s;z-index:300;pointer-events:none;
+  box-shadow:0 10px 30px rgba(0,0,0,0.4);max-width:90vw;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+.hidden{display:none !important}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <h1 id="pageTitle">Моя тренировка</h1>
+      <div class="sub" id="pageSub">Привет! Готов пахать? 💪</div>
+    </div>
+    <button class="ico-btn" id="headerAction" style="display:none">⚙️</button>
+  </header>
+
+  <main>
+    <!-- HOME -->
+    <section class="view active" id="view-home">
+      <div class="hero">
+        <h2 id="heroGreet">Здорово!</h2>
+        <p id="heroTip">Пара подходов — и день уже удался.</p>
+      </div>
+
+      <div class="section-title">Сегодня</div>
+      <div class="stat-row">
+        <div class="stat-cell"><div class="num" id="statWorkouts">0</div><div class="lbl">Тренировок</div></div>
+        <div class="stat-cell"><div class="num" id="statReps">0</div><div class="lbl">Повторений</div></div>
+        <div class="stat-cell"><div class="num" id="statMin">0</div><div class="lbl">Минут</div></div>
+      </div>
+
+      <div class="section-title">Быстрый старт</div>
+      <div class="quick-grid">
+        <button class="quick-tile" data-program="morning">
+          <span class="ico">☀️</span>
+          <span class="ttl">Утренняя зарядка</span>
+          <span class="desc">8 упр · ~10 мин</span>
+        </button>
+        <button class="quick-tile" data-program="evening">
+          <span class="ico">🌙</span>
+          <span class="ttl">Вечерняя растяжка</span>
+          <span class="desc">7 упр · ~12 мин</span>
+        </button>
+        <button class="quick-tile" data-program="endurance">
+          <span class="ico">🔥</span>
+          <span class="ttl">Выносливость</span>
+          <span class="desc">HIIT · 20 мин</span>
+        </button>
+        <button class="quick-tile" data-program="back">
+          <span class="ico">🏋️</span>
+          <span class="ttl">Спина + подтягивания</span>
+          <span class="desc">6 упр · 3 круга</span>
+        </button>
+        <button class="quick-tile" data-program="office">
+          <span class="ico">💼</span>
+          <span class="ttl">Офисная разминка</span>
+          <span class="desc">Отжимания, брусья</span>
+        </button>
+        <button class="quick-tile" data-program="flexibility">
+          <span class="ico">🧘</span>
+          <span class="ttl">Гибкость</span>
+          <span class="desc">15 мин · расслабление</span>
+        </button>
+      </div>
+
+      <div class="section-title">Ближайшие напоминания</div>
+      <div id="homeReminders"></div>
+    </section>
+
+    <!-- TIMER -->
+    <section class="view" id="view-timer">
+      <div class="timer-setup">
+        <div class="card">
+          <label class="field">
+            <span>Название тренировки (необязательно)</span>
+            <input class="input" id="tName" placeholder="Например: Табата">
+          </label>
+
+          <div class="timer-grid">
+            <div>
+              <label class="field" style="margin-bottom:0">
+                <span>Работа (сек)</span>
+                <div class="stepper">
+                  <button data-step="-5" data-target="tWork">−</button>
+                  <div class="val"><span id="tWorkVal">40</span><span class="unit">сек</span></div>
+                  <button data-step="5" data-target="tWork">+</button>
+                </div>
+              </label>
+            </div>
+            <div>
+              <label class="field" style="margin-bottom:0">
+                <span>Отдых (сек)</span>
+                <div class="stepper">
+                  <button data-step="-5" data-target="tRest">−</button>
+                  <div class="val"><span id="tRestVal">20</span><span class="unit">сек</span></div>
+                  <button data-step="5" data-target="tRest">+</button>
+                </div>
+              </label>
+            </div>
+            <div>
+              <label class="field" style="margin-bottom:0">
+                <span>Упражнений в круге</span>
+                <div class="stepper">
+                  <button data-step="-1" data-target="tExCount">−</button>
+                  <div class="val"><span id="tExCountVal">5</span></div>
+                  <button data-step="1" data-target="tExCount">+</button>
+                </div>
+              </label>
+            </div>
+            <div>
+              <label class="field" style="margin-bottom:0">
+                <span>Кругов</span>
+                <div class="stepper">
+                  <button data-step="-1" data-target="tRounds">−</button>
+                  <div class="val"><span id="tRoundsVal">3</span></div>
+                  <button data-step="1" data-target="tRounds">+</button>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <label class="field" style="margin-bottom:0">
+            <span>Отдых между кругами (сек)</span>
+            <div class="stepper">
+              <button data-step="-10" data-target="tRoundRest">−</button>
+              <div class="val"><span id="tRoundRestVal">60</span><span class="unit">сек</span></div>
+              <button data-step="10" data-target="tRoundRest">+</button>
+            </div>
+          </label>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <div style="font-weight:700;font-size:14px">Список упражнений</div>
+            <button class="btn btn-sm btn-ghost" id="tAddEx">+ Добавить</button>
+          </div>
+          <div id="tExList"></div>
+          <div style="font-size:12px;color:var(--text-faint);margin-top:8px">Пустые упражнения просто будут пронумерованы.</div>
+        </div>
+
+        <button class="btn btn-primary btn-full" id="tStart" style="font-size:17px;height:56px">▶ Начать тренировку</button>
+
+        <div class="section-title" id="tTotalLabel" style="margin-top:14px;text-align:center">Всего: ~<span id="tTotal">0</span> мин</div>
+      </div>
+    </section>
+
+    <!-- COUNTER -->
+    <section class="view" id="view-counter">
+      <div class="counter-exercise">
+        <div class="ico" style="font-size:28px">💪</div>
+        <div class="name">
+          <div id="cExName" style="font-weight:700">Упражнение</div>
+          <div style="font-size:12px;color:var(--text-dim)" id="cExMeta">Цель — 10 повторений</div>
+        </div>
+        <button class="btn btn-sm btn-ghost" id="cEditEx">✎</button>
+      </div>
+
+      <div class="counter-main">
+        <div class="counter-tap" id="cTap"><span id="cCount">0</span></div>
+        <div class="counter-hint">Нажимай на круг — счётчик +1</div>
+        <div class="counter-actions">
+          <button class="btn" id="cMinus">− Убрать</button>
+          <button class="btn btn-ghost" id="cReset">Сброс</button>
+        </div>
+        <button class="btn btn-success btn-full" id="cSave" style="margin-top:10px">💾 Сохранить подход</button>
+      </div>
+
+      <div class="counter-log">
+        <div class="section-title">История сегодня</div>
+        <div id="cLog"></div>
+      </div>
+    </section>
+
+    <!-- LIBRARY -->
+    <section class="view" id="view-library">
+      <div class="filter-row" id="libFilters"></div>
+      <div id="libList"></div>
+    </section>
+
+    <!-- PROGRAMS -->
+    <section class="view" id="view-programs">
+      <div class="section-title">Готовые программы</div>
+      <div id="progList"></div>
+      <div class="section-title">Мои программы</div>
+      <div id="myProgList"></div>
+      <button class="btn btn-ghost btn-full" id="createProg" style="margin-top:8px">+ Создать свою программу</button>
+    </section>
+
+    <!-- REMINDERS -->
+    <section class="view" id="view-reminders">
+      <div id="notifStatus"></div>
+      <div class="section-title">Напоминания</div>
+      <div id="remList"></div>
+    </section>
+  </main>
+
+  <!-- FAB -->
+  <button class="fab hidden" id="fab">+</button>
+
+  <!-- Bottom tabs -->
+  <nav class="tabs">
+    <button data-tab="home" class="active"><span class="ico">🏠</span><span class="lbl">Главная</span></button>
+    <button data-tab="timer"><span class="ico">⏱️</span><span class="lbl">Таймер</span></button>
+    <button data-tab="counter"><span class="ico">🔢</span><span class="lbl">Счёт</span></button>
+    <button data-tab="library"><span class="ico">📚</span><span class="lbl">База</span></button>
+    <button data-tab="programs"><span class="ico">📋</span><span class="lbl">Программы</span></button>
+    <button data-tab="reminders"><span class="ico">🔔</span><span class="lbl">Напом.</span></button>
+  </nav>
+
+  <!-- Timer run overlay -->
+  <div class="timer-run" id="timerRun">
+    <div class="timer-top">
+      <button class="quit" id="trQuit">✕</button>
+      <div style="font-size:12px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;font-weight:700" id="trName"></div>
+      <button class="quit" id="trSkip">⏭</button>
+    </div>
+    <div class="timer-phase" id="trPhase">Работа</div>
+    <div class="timer-exercise" id="trEx">Упражнение 1</div>
+    <div class="timer-round-info"><span id="trRound">Круг 1 из 3</span> · <span id="trExIdx">1 / 5</span></div>
+    <div class="timer-ring-wrap">
+      <div class="timer-ring">
+        <svg viewBox="0 0 320 320">
+          <circle class="bg-ring" cx="160" cy="160" r="150"></circle>
+          <circle class="fg-ring" cx="160" cy="160" r="150" id="trRing"></circle>
+        </svg>
+        <div class="timer-content">
+          <div class="big" id="trTime">40</div>
+          <div class="small" id="trNext"></div>
+        </div>
+      </div>
+    </div>
+    <div class="timer-controls">
+      <button class="btn" id="trMinus">−10</button>
+      <button class="btn main-btn" id="trPause">II Пауза</button>
+      <button class="btn" id="trPlus">+10</button>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal-bg" id="modal">
+    <div class="modal">
+      <div class="modal-handle"></div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+/* ============================================================
+   ДАННЫЕ И ХРАНИЛИЩЕ
+============================================================ */
+const STORAGE_KEY = 'workout_app_v1';
+const DEFAULT_STATE = {
+  timer:{work:40,rest:20,exCount:5,rounds:3,roundRest:60,name:'',exercises:[]},
+  counter:{name:'Подтягивания',target:10,count:0,log:[]},
+  customExercises:[],
+  hiddenDefaults:[],
+  reminders:[],
+  customPrograms:[],
+  history:[], // {date,type,name,reps,duration}
+  lastReset:null,
+};
+
+let state = load();
+function load(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    const s = {...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...JSON.parse(raw)};
+    return s;
+  }catch(e){return JSON.parse(JSON.stringify(DEFAULT_STATE))}
+}
+function save(){localStorage.setItem(STORAGE_KEY, JSON.stringify(state))}
+
+/* ============================================================
+   БАЗА УПРАЖНЕНИЙ (встроенная)
+============================================================ */
+const DEFAULT_EXERCISES = [
+  // ВЫНОСЛИВОСТЬ
+  {id:'burpees',name:'Бёрпи',cat:'endurance',desc:'Приседание → упор лёжа → отжимание → прыжок вверх. Жёсткое кардио на всё тело.',muscles:'Всё тело',search:'burpees proper form'},
+  {id:'jumping-jacks',name:'Прыжки «ноги врозь»',cat:'endurance',desc:'Разминочное кардио: прыгаешь, разводя ноги и хлопая руками над головой.',muscles:'Кардио',search:'jumping jacks exercise'},
+  {id:'mountain-climbers',name:'Скалолаз',cat:'endurance',desc:'Из упора лёжа быстро подтягивай колени к груди по очереди.',muscles:'Пресс, кардио',search:'mountain climbers exercise'},
+  {id:'high-knees',name:'Бег с высоким подниманием колен',cat:'endurance',desc:'Бег на месте, стараясь поднять колени до уровня бёдер.',muscles:'Кардио, ноги',search:'high knees exercise'},
+  {id:'squat-jumps',name:'Прыжки из приседа',cat:'endurance',desc:'Присел → выпрыгнул вверх → мягко приземлился в присед.',muscles:'Ноги, кардио',search:'jump squats'},
+  {id:'skaters',name:'«Конькобежец»',cat:'endurance',desc:'Боковые прыжки с ноги на ногу, задняя нога уходит по диагонали.',muscles:'Ноги, кардио',search:'skater jumps exercise'},
+
+  // СПИНА / ПОДТЯГИВАНИЯ
+  {id:'pullups',name:'Подтягивания прямым хватом',cat:'back',desc:'На турнике, хват на ширине плеч, тянешь себя подбородком выше перекладины.',muscles:'Широчайшие, бицепс',search:'pull ups proper form'},
+  {id:'chinups',name:'Подтягивания обратным хватом',cat:'back',desc:'Ладони на себя, нагрузка больше на бицепс и низ широчайших.',muscles:'Бицепс, спина',search:'chin ups form'},
+  {id:'australian',name:'Австралийские подтягивания',cat:'back',desc:'Низкая перекладина, тело под углом — тянешься грудью к перекладине. Отличная подготовка к турнику.',muscles:'Спина, задние дельты',search:'australian pull ups'},
+  {id:'superman',name:'«Супермен»',cat:'back',desc:'Лёжа на животе: одновременно поднимаешь руки и ноги, задержка 2 сек.',muscles:'Поясница, ягодицы',search:'superman exercise back'},
+  {id:'bird-dog',name:'«Птица-собака»',cat:'back',desc:'На четвереньках: вытягиваешь противоположные руку и ногу, задержка.',muscles:'Поясница, кор',search:'bird dog exercise'},
+  {id:'reverse-fly',name:'Разведения в наклоне',cat:'back',desc:'Наклон корпуса вперёд, разводишь руки (можно с бутылками воды) — задняя дельта.',muscles:'Задние дельты, верх спины',search:'reverse fly bodyweight'},
+  {id:'scap-pullups',name:'Скапулярные подтягивания',cat:'back',desc:'Виси на турнике и просто своди лопатки, поднимая тело без сгибания рук. База для подтягиваний.',muscles:'Трапеции, широчайшие',search:'scapular pull ups'},
+
+  // ГИБКОСТЬ
+  {id:'cat-cow',name:'«Кошка-корова»',cat:'flex',desc:'На четвереньках: прогибаешь и округляешь спину в такт дыханию.',muscles:'Позвоночник',search:'cat cow stretch'},
+  {id:'downward-dog',name:'«Собака мордой вниз»',cat:'flex',desc:'Поза треугольника: руки и ноги на полу, таз вверх. Растяжка задней цепи.',muscles:'Задняя поверхность, плечи',search:'downward dog yoga'},
+  {id:'pigeon',name:'Поза голубя',cat:'flex',desc:'Переднее бедро согнуто перед собой, заднее вытянуто. Отлично для ягодиц и ТБС.',muscles:'Бёдра, ягодицы',search:'pigeon pose stretch'},
+  {id:'spinal-twist',name:'Скрутка сидя',cat:'flex',desc:'Сидя: нога через ногу, скручиваешь корпус к согнутому колену.',muscles:'Позвоночник',search:'seated spinal twist'},
+  {id:'forward-fold',name:'Наклон к ногам сидя',cat:'flex',desc:'Сидя с прямыми ногами тянешься животом к бёдрам. Растяжка подколенок.',muscles:'Подколенные сухожилия',search:'seated forward fold'},
+  {id:'shoulder-stretch',name:'Растяжка плеч',cat:'flex',desc:'Рука поперёк груди, второй рукой прижимаешь. 30 сек на сторону.',muscles:'Плечи',search:'shoulder stretch'},
+  {id:'chest-opener',name:'Раскрытие груди в дверном проёме',cat:'flex',desc:'Руки на косяк, шаг вперёд — растягиваешь грудные. Против сутулости.',muscles:'Грудные, плечи',search:'doorway chest stretch'},
+
+  // ОФИСНЫЕ / ВЕЗДЕ
+  {id:'pushups',name:'Отжимания',cat:'office',desc:'Классика: руки на ширине плеч, корпус прямой, грудь к полу.',muscles:'Грудь, трицепс, плечи',search:'push ups proper form'},
+  {id:'dips',name:'Отжимания на брусьях',cat:'office',desc:'На брусьях (или двух стульях): опускание до угла 90° в локте и подъём.',muscles:'Трицепс, грудь',search:'dips exercise'},
+  {id:'chair-dips',name:'Обратные отжимания от стула',cat:'office',desc:'Руки на стул за спиной, ноги на полу — опускание и подъём. Для офиса идеально.',muscles:'Трицепс',search:'tricep dips chair'},
+  {id:'wall-sit',name:'Приседание у стены',cat:'office',desc:'Спиной к стене, колени 90°, держишь позу 30–60 сек.',muscles:'Квадрицепс',search:'wall sit exercise'},
+  {id:'calf-raises',name:'Подъёмы на носки',cat:'office',desc:'Стоя: поднимаешься на носки и опускаешься. Можно у стула.',muscles:'Икры',search:'calf raises'},
+  {id:'incline-pushups',name:'Отжимания от стола',cat:'office',desc:'Для офиса: руки на край стола, корпус под углом. Легче классики.',muscles:'Грудь, трицепс',search:'incline push ups desk'},
+
+  // КОР
+  {id:'plank',name:'Планка',cat:'core',desc:'Упор на предплечья и носки, тело — прямая линия. Держать 30–60 сек.',muscles:'Кор, пресс',search:'plank proper form'},
+  {id:'side-plank',name:'Боковая планка',cat:'core',desc:'На одном предплечье, бок к полу. По 30 сек на сторону.',muscles:'Косые, кор',search:'side plank'},
+  {id:'leg-raises',name:'Подъёмы ног лёжа',cat:'core',desc:'Лёжа на спине, поднимаешь прямые ноги до 90° и медленно опускаешь.',muscles:'Низ пресса',search:'lying leg raises'},
+  {id:'hollow-hold',name:'Hollow Hold',cat:'core',desc:'Лёжа: руки за головой, ноги вытянуты, поясница прижата, корпус и ноги чуть над полом.',muscles:'Пресс полностью',search:'hollow body hold'},
+];
+
+const CATEGORIES = {
+  all:{name:'Все',ico:'📚'},
+  endurance:{name:'Выносливость',ico:'🔥'},
+  back:{name:'Спина',ico:'🏋️'},
+  flex:{name:'Гибкость',ico:'🧘'},
+  office:{name:'Офис',ico:'💼'},
+  core:{name:'Кор',ico:'🎯'},
+  custom:{name:'Мои',ico:'⭐'},
+};
+
+/* ============================================================
+   ПРОГРАММЫ
+============================================================ */
+const PROGRAMS = {
+  morning:{
+    name:'Утренняя зарядка',
+    desc:'Проснуться и разогнать кровь',
+    icon:'☀️',
+    featured:true,
+    exercises:[
+      {name:'Прыжки «ноги врозь»',reps:'30 сек'},
+      {name:'«Кошка-корова»',reps:'10 раз'},
+      {name:'Приседания',reps:'15 раз'},
+      {name:'Отжимания',reps:'10 раз'},
+      {name:'«Супермен»',reps:'10 раз'},
+      {name:'Планка',reps:'30 сек'},
+      {name:'«Собака мордой вниз»',reps:'30 сек'},
+      {name:'Наклон к ногам',reps:'30 сек'},
+    ],
+    timer:{work:30,rest:10,exCount:8,rounds:1,roundRest:0}
+  },
+  evening:{
+    name:'Вечерняя растяжка',
+    desc:'Снять напряжение, расслабиться',
+    icon:'🌙',
+    exercises:[
+      {name:'«Кошка-корова»',reps:'1 мин'},
+      {name:'«Собака мордой вниз»',reps:'45 сек'},
+      {name:'Поза голубя (левая)',reps:'45 сек'},
+      {name:'Поза голубя (правая)',reps:'45 сек'},
+      {name:'Скрутка сидя (×2)',reps:'30 сек'},
+      {name:'Наклон к ногам',reps:'1 мин'},
+      {name:'Раскрытие груди',reps:'45 сек'},
+    ],
+    timer:{work:45,rest:5,exCount:7,rounds:1,roundRest:0}
+  },
+  endurance:{
+    name:'Выносливость HIIT',
+    desc:'20 минут пахоты, функционалка',
+    icon:'🔥',
+    featured:true,
+    exercises:[
+      {name:'Бёрпи',reps:'40 сек'},
+      {name:'Скалолаз',reps:'40 сек'},
+      {name:'Прыжки из приседа',reps:'40 сек'},
+      {name:'«Конькобежец»',reps:'40 сек'},
+      {name:'Высокие колени',reps:'40 сек'},
+    ],
+    timer:{work:40,rest:20,exCount:5,rounds:4,roundRest:60}
+  },
+  back:{
+    name:'Спина + подтягивания',
+    desc:'Турник или дверной турник',
+    icon:'🏋️',
+    featured:true,
+    exercises:[
+      {name:'Скапулярные подтягивания',reps:'8 раз'},
+      {name:'Подтягивания',reps:'макс.'},
+      {name:'Австралийские подтягивания',reps:'12 раз'},
+      {name:'«Супермен»',reps:'15 раз'},
+      {name:'«Птица-собака»',reps:'10/сторону'},
+      {name:'Разведения в наклоне',reps:'15 раз'},
+    ],
+    timer:{work:45,rest:30,exCount:6,rounds:3,roundRest:90}
+  },
+  office:{
+    name:'Офисная разминка',
+    desc:'Между совещаниями',
+    icon:'💼',
+    exercises:[
+      {name:'Отжимания от стола',reps:'15 раз'},
+      {name:'Приседание у стены',reps:'45 сек'},
+      {name:'Обратные отжимания от стула',reps:'12 раз'},
+      {name:'Подъёмы на носки',reps:'20 раз'},
+      {name:'Растяжка плеч',reps:'30/сторону'},
+    ],
+    timer:{work:40,rest:15,exCount:5,rounds:2,roundRest:45}
+  },
+  flexibility:{
+    name:'Гибкость',
+    desc:'Для спины и бёдер',
+    icon:'🧘',
+    exercises:[
+      {name:'«Кошка-корова»',reps:'45 сек'},
+      {name:'«Собака мордой вниз»',reps:'45 сек'},
+      {name:'Поза голубя',reps:'45 сек'},
+      {name:'Скрутка сидя',reps:'45 сек'},
+      {name:'Наклон к ногам',reps:'45 сек'},
+      {name:'Раскрытие груди',reps:'45 сек'},
+    ],
+    timer:{work:45,rest:10,exCount:6,rounds:2,roundRest:30}
+  },
+};
+
+/* ============================================================
+   НАВИГАЦИЯ ПО ВКЛАДКАМ
+============================================================ */
+const views = {
+  home:{title:'Моя тренировка',sub:'Погнали',render:renderHome},
+  timer:{title:'Таймер тренировки',sub:'Настрой и жми старт',render:renderTimerSetup},
+  counter:{title:'Счётчик',sub:'Считай повторения',render:renderCounter},
+  library:{title:'База упражнений',sub:'Техника и видео',render:renderLibrary,fab:{text:'+',action:openAddExercise}},
+  programs:{title:'Программы',sub:'Готовые и свои',render:renderPrograms},
+  reminders:{title:'Напоминания',sub:'Расписание тренировок',render:renderReminders,fab:{text:'+',action:openAddReminder}},
+};
+
+function switchTab(tab){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+tab).classList.add('active');
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  const v = views[tab];
+  document.getElementById('pageTitle').textContent = v.title;
+  document.getElementById('pageSub').textContent = v.sub;
+  const fab = document.getElementById('fab');
+  if(v.fab){
+    fab.classList.remove('hidden');
+    fab.textContent = v.fab.text;
+    fab.onclick = v.fab.action;
+  } else {
+    fab.classList.add('hidden');
+    fab.onclick = null;
+  }
+  v.render();
+  document.querySelector('main').scrollTop = 0;
+}
+document.querySelectorAll('nav.tabs button').forEach(b=>{
+  b.addEventListener('click',()=>switchTab(b.dataset.tab));
+});
+
+/* ============================================================
+   HOME
+============================================================ */
+function renderHome(){
+  // Приветствие
+  const h = new Date().getHours();
+  let greet = 'Привет!';
+  let tip = 'Пара подходов — и день уже удался.';
+  if(h<6){greet='Ты рано, батя';tip='Начни с короткой разминки.'}
+  else if(h<11){greet='Доброе утро!';tip='Утренняя зарядка — лучший способ проснуться.'}
+  else if(h<17){greet='Привет!';tip='Отличное время для функционального тренинга.'}
+  else if(h<22){greet='Добрый вечер!';tip='Растяжка перед сном поможет лучше спать.'}
+  else {greet='Поздний час';tip='Лёгкая растяжка — то, что нужно.'}
+  document.getElementById('heroGreet').textContent = greet;
+  document.getElementById('heroTip').textContent = tip;
+
+  // Статистика за сегодня
+  const today = new Date().toDateString();
+  const todayHistory = state.history.filter(h=>new Date(h.date).toDateString()===today);
+  const workouts = todayHistory.filter(h=>h.type==='workout').length;
+  const reps = todayHistory.filter(h=>h.type==='counter').reduce((s,h)=>s+(h.reps||0),0);
+  const minutes = Math.round(todayHistory.reduce((s,h)=>s+(h.duration||0),0)/60);
+  document.getElementById('statWorkouts').textContent = workouts;
+  document.getElementById('statReps').textContent = reps;
+  document.getElementById('statMin').textContent = minutes;
+
+  // Ближайшие напоминания
+  const rc = document.getElementById('homeReminders');
+  const active = state.reminders.filter(r=>r.on).sort((a,b)=>a.time.localeCompare(b.time)).slice(0,3);
+  if(active.length===0){
+    rc.innerHTML = `<div class="empty"><div class="ico">🔔</div><div>Нет активных напоминаний</div><button class="btn btn-sm btn-ghost" style="margin-top:12px" onclick="switchTab('reminders')">Добавить</button></div>`;
+  } else {
+    rc.innerHTML = active.map(r=>`
+      <div class="reminder-item">
+        <div class="time">${r.time}</div>
+        <div class="info">
+          <div class="t">${escapeHtml(r.title)}</div>
+          <div class="d">${formatDays(r.days)}</div>
+        </div>
+      </div>
+    `).join('');
+  }
+}
+
+// Быстрый запуск программы с главной
+document.querySelectorAll('[data-program]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const p = PROGRAMS[btn.dataset.program];
+    if(!p) return;
+    loadProgramIntoTimer(p);
+    switchTab('timer');
+    toast(`Загружена программа: ${p.name}`);
+  });
+});
+
+/* ============================================================
+   TIMER
+============================================================ */
+function stepper(target,step){
+  state.timer[target] = Math.max(0, (state.timer[target]||0) + step);
+  if(target==='exCount' && state.timer[target]<1) state.timer[target]=1;
+  if(target==='rounds' && state.timer[target]<1) state.timer[target]=1;
+  save();
+  renderTimerSetup();
+}
+document.querySelectorAll('.timer-setup [data-step]').forEach(b=>{
+  b.addEventListener('click',()=>{
+    const map = {tWork:'work',tRest:'rest',tExCount:'exCount',tRounds:'rounds',tRoundRest:'roundRest'};
+    stepper(map[b.dataset.target], parseInt(b.dataset.step));
+  });
+});
+
+document.getElementById('tName').addEventListener('input',e=>{
+  state.timer.name = e.target.value;
+  save();
+});
+
+function renderTimerSetup(){
+  const t = state.timer;
+  document.getElementById('tWorkVal').textContent = t.work;
+  document.getElementById('tRestVal').textContent = t.rest;
+  document.getElementById('tExCountVal').textContent = t.exCount;
+  document.getElementById('tRoundsVal').textContent = t.rounds;
+  document.getElementById('tRoundRestVal').textContent = t.roundRest;
+  document.getElementById('tName').value = t.name;
+
+  // Список упражнений (имена опциональны)
+  while(t.exercises.length < t.exCount) t.exercises.push('');
+  if(t.exercises.length > t.exCount) t.exercises.length = t.exCount;
+
+  const list = document.getElementById('tExList');
+  list.innerHTML = t.exercises.map((ex,i)=>`
+    <div style="display:flex;gap:8px;margin-bottom:6px;align-items:center">
+      <div style="width:28px;height:28px;border-radius:50%;background:var(--bg-elev);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:var(--accent);flex-shrink:0">${i+1}</div>
+      <input class="input" style="flex:1" placeholder="Упражнение ${i+1}" value="${escapeAttr(ex)}" data-idx="${i}">
+    </div>
+  `).join('');
+  list.querySelectorAll('input').forEach(inp=>{
+    inp.addEventListener('input',e=>{
+      t.exercises[parseInt(e.target.dataset.idx)] = e.target.value;
+      save();
+    });
+  });
+
+  // Расчёт общего времени
+  const roundT = t.exCount * (t.work + t.rest);
+  const total = (roundT * t.rounds) + (t.roundRest * (t.rounds-1));
+  document.getElementById('tTotal').textContent = Math.round(total/60*10)/10;
+}
+
+document.getElementById('tAddEx').addEventListener('click',()=>{
+  openExercisePicker((ex)=>{
+    const t = state.timer;
+    // Найти первую пустую позицию или добавить новую
+    let idx = t.exercises.findIndex(e=>!e);
+    if(idx<0){ t.exCount++; idx = t.exercises.length; t.exercises.push(''); }
+    t.exercises[idx] = ex.name;
+    save();
+    renderTimerSetup();
+    closeModal();
+  });
+});
+
+document.getElementById('tStart').addEventListener('click',()=>{
+  startTimerRun();
+});
+
+/* ---------- Timer run (активная тренировка) ---------- */
+let runState = null;
+function startTimerRun(){
+  const t = state.timer;
+  runState = {
+    settings:t,
+    round:1,
+    exIdx:0,
+    phase:'work', // 'work' | 'rest' | 'roundRest'
+    timeLeft:t.work,
+    paused:false,
+    totalDuration:0,
+    startTime:Date.now(),
+  };
+  document.getElementById('timerRun').classList.add('active');
+  requestWakeLock();
+  updateTimerUI();
+  tickLoop();
+}
+
+let wakeLock = null;
+async function requestWakeLock(){
+  try{
+    if('wakeLock' in navigator){
+      wakeLock = await navigator.wakeLock.request('screen');
+    }
+  }catch(e){}
+}
+function releaseWakeLock(){
+  if(wakeLock){wakeLock.release();wakeLock=null}
+}
+
+let tickInterval = null;
+function tickLoop(){
+  if(tickInterval) clearInterval(tickInterval);
+  tickInterval = setInterval(()=>{
+    if(!runState || runState.paused) return;
+    runState.timeLeft--;
+    runState.totalDuration++;
+    if(runState.timeLeft <= 0){
+      nextPhase();
+    }
+    updateTimerUI();
+    // Звук в последние 3 секунды
+    if(runState.timeLeft > 0 && runState.timeLeft <= 3){
+      beep(800, 100);
+    }
+  }, 1000);
+}
+
+function nextPhase(){
+  const t = runState.settings;
+  if(runState.phase==='work'){
+    // После работы — отдых между упражнениями, или следующий круг/конец
+    if(runState.exIdx < t.exCount-1){
+      runState.phase = 'rest';
+      runState.timeLeft = t.rest;
+      beep(500,250);vibrate([100,50,100]);
+      if(runState.timeLeft<=0){ // skip rest if 0
+        runState.exIdx++;
+        runState.phase='work';
+        runState.timeLeft=t.work;
+      }
+    } else {
+      // Закончили круг
+      if(runState.round < t.rounds){
+        runState.phase = 'roundRest';
+        runState.timeLeft = t.roundRest;
+        beep(600,300);vibrate([200,100,200,100,200]);
+        if(runState.timeLeft<=0){
+          runState.round++;
+          runState.exIdx = 0;
+          runState.phase='work';
+          runState.timeLeft=t.work;
+        }
+      } else {
+        finishWorkout();
+        return;
+      }
+    }
+  } else if(runState.phase==='rest'){
+    runState.exIdx++;
+    runState.phase='work';
+    runState.timeLeft=t.work;
+    beep(1000,300);vibrate(200);
+  } else if(runState.phase==='roundRest'){
+    runState.round++;
+    runState.exIdx=0;
+    runState.phase='work';
+    runState.timeLeft=t.work;
+    beep(1000,400);vibrate([300,100,300]);
+  }
+}
+
+function updateTimerUI(){
+  if(!runState) return;
+  const t = runState.settings;
+  const run = document.getElementById('timerRun');
+  run.classList.toggle('phase-rest', runState.phase!=='work');
+  run.classList.toggle('phase-work', runState.phase==='work');
+
+  document.getElementById('trName').textContent = t.name || 'Тренировка';
+  document.getElementById('trRound').textContent = `Круг ${runState.round} из ${t.rounds}`;
+  document.getElementById('trExIdx').textContent = `${runState.exIdx+1} / ${t.exCount}`;
+  document.getElementById('trTime').textContent = runState.timeLeft;
+
+  if(runState.phase==='work'){
+    document.getElementById('trPhase').textContent = 'Работа';
+    const exName = (t.exercises[runState.exIdx] || `Упражнение ${runState.exIdx+1}`).trim() || `Упражнение ${runState.exIdx+1}`;
+    document.getElementById('trEx').textContent = exName;
+    const nextEx = runState.exIdx < t.exCount-1 ? (t.exercises[runState.exIdx+1] || `Упр. ${runState.exIdx+2}`) : null;
+    document.getElementById('trNext').textContent = nextEx ? `далее: ${nextEx}` : (runState.round<t.rounds?'конец круга':'последнее!');
+  } else if(runState.phase==='rest'){
+    document.getElementById('trPhase').textContent = 'Отдых';
+    const nextEx = t.exercises[runState.exIdx+1] || `Упражнение ${runState.exIdx+2}`;
+    document.getElementById('trEx').textContent = `дальше: ${nextEx}`;
+    document.getElementById('trNext').textContent = '';
+  } else {
+    document.getElementById('trPhase').textContent = `Отдых между кругами`;
+    document.getElementById('trEx').textContent = `Круг ${runState.round+1} из ${t.rounds}`;
+    document.getElementById('trNext').textContent = '';
+  }
+
+  // Прогресс-кольцо
+  let max;
+  if(runState.phase==='work') max = t.work;
+  else if(runState.phase==='rest') max = t.rest;
+  else max = t.roundRest;
+  const circ = 2 * Math.PI * 150;
+  const progress = max>0 ? runState.timeLeft/max : 0;
+  const ring = document.getElementById('trRing');
+  ring.style.strokeDasharray = circ;
+  ring.style.strokeDashoffset = circ * (1-progress);
+
+  document.getElementById('trPause').innerHTML = runState.paused ? '▶ Продолжить' : 'II Пауза';
+}
+
+function finishWorkout(){
+  const t = runState.settings;
+  state.history.push({
+    date:new Date().toISOString(),
+    type:'workout',
+    name:t.name || 'Тренировка',
+    duration:runState.totalDuration,
+    rounds:t.rounds,
+  });
+  save();
+  beep(1200,600);vibrate([300,200,300,200,500]);
+  document.getElementById('trPhase').textContent = 'Готово! 🎉';
+  document.getElementById('trEx').textContent = 'Отличная работа!';
+  document.getElementById('trTime').textContent = '✓';
+  document.getElementById('trNext').textContent = `${Math.round(runState.totalDuration/60)} мин`;
+  setTimeout(()=>closeTimerRun(), 3000);
+}
+
+function closeTimerRun(){
+  if(tickInterval){clearInterval(tickInterval);tickInterval=null}
+  document.getElementById('timerRun').classList.remove('active');
+  releaseWakeLock();
+  runState = null;
+  renderHome();
+}
+
+document.getElementById('trQuit').addEventListener('click',()=>{
+  if(confirm('Закончить тренировку?')) closeTimerRun();
+});
+document.getElementById('trPause').addEventListener('click',()=>{
+  runState.paused = !runState.paused;
+  updateTimerUI();
+});
+document.getElementById('trSkip').addEventListener('click',nextPhase);
+document.getElementById('trMinus').addEventListener('click',()=>{
+  runState.timeLeft = Math.max(1, runState.timeLeft-10);
+  updateTimerUI();
+});
+document.getElementById('trPlus').addEventListener('click',()=>{
+  runState.timeLeft += 10;
+  updateTimerUI();
+});
+
+/* ---------- Звук и вибрация ---------- */
+let audioCtx = null;
+function beep(freq=800, dur=150){
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = freq;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + dur/1000);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + dur/1000);
+  }catch(e){}
+}
+function vibrate(pattern){
+  if(navigator.vibrate) navigator.vibrate(pattern);
+}
+
+/* ============================================================
+   COUNTER
+============================================================ */
+function renderCounter(){
+  const c = state.counter;
+  document.getElementById('cExName').textContent = c.name || 'Упражнение';
+  document.getElementById('cExMeta').textContent = c.target ? `Цель — ${c.target} повторений` : 'Нажимай +1 на каждое повторение';
+  document.getElementById('cCount').textContent = c.count || 0;
+
+  const today = new Date().toDateString();
+  const log = (c.log||[]).filter(e=>new Date(e.date).toDateString()===today).slice().reverse();
+  const logEl = document.getElementById('cLog');
+  if(log.length===0){
+    logEl.innerHTML = `<div class="empty"><div class="ico">📝</div><div>Пока нет записей за сегодня</div></div>`;
+  } else {
+    logEl.innerHTML = log.map(e=>`
+      <div class="log-entry">
+        <div><div class="l-name">${escapeHtml(e.name)}</div><div class="l-time">${formatTime(e.date)}</div></div>
+        <div class="l-count">${e.count}</div>
+      </div>
+    `).join('');
+  }
+}
+
+document.getElementById('cTap').addEventListener('click',()=>{
+  state.counter.count = (state.counter.count||0) + 1;
+  save();
+  document.getElementById('cCount').textContent = state.counter.count;
+  vibrate(30);
+  if(state.counter.target && state.counter.count===state.counter.target){
+    beep(1200,400);vibrate([100,50,100,50,200]);
+    toast('Цель достигнута! 🎯');
+  }
+});
+document.getElementById('cMinus').addEventListener('click',()=>{
+  state.counter.count = Math.max(0,(state.counter.count||0)-1);
+  save();
+  document.getElementById('cCount').textContent = state.counter.count;
+});
+document.getElementById('cReset').addEventListener('click',()=>{
+  if(state.counter.count>0 && !confirm('Сбросить счётчик?')) return;
+  state.counter.count = 0;
+  save();
+  document.getElementById('cCount').textContent = 0;
+});
+document.getElementById('cSave').addEventListener('click',()=>{
+  if(!state.counter.count){toast('Счётчик пустой');return}
+  state.counter.log.push({
+    date:new Date().toISOString(),
+    name:state.counter.name || 'Упражнение',
+    count:state.counter.count
+  });
+  state.history.push({
+    date:new Date().toISOString(),
+    type:'counter',
+    name:state.counter.name,
+    reps:state.counter.count,
+    duration:0
+  });
+  const n = state.counter.count;
+  state.counter.count = 0;
+  save();
+  renderCounter();
+  toast(`Сохранено: ${n} повторений ✓`);
+});
+document.getElementById('cEditEx').addEventListener('click',()=>{
+  openModal(`
+    <h3>Упражнение для счётчика</h3>
+    <label class="field">
+      <span>Название</span>
+      <input class="input" id="editCName" value="${escapeAttr(state.counter.name||'')}" placeholder="Подтягивания">
+    </label>
+    <label class="field">
+      <span>Цель повторений (необязательно)</span>
+      <input class="input" type="number" id="editCTarget" value="${state.counter.target||''}" placeholder="10">
+    </label>
+    <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px">Или выбери из базы:</div>
+    <div id="editCPicker" style="max-height:200px;overflow-y:auto;background:var(--bg);border-radius:10px;padding:4px"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Отмена</button>
+      <button class="btn btn-primary" id="editCSave">Сохранить</button>
+    </div>
+  `);
+  const picker = document.getElementById('editCPicker');
+  getAllExercises().slice(0,30).forEach(ex=>{
+    const d = document.createElement('div');
+    d.style.cssText='padding:10px;border-bottom:1px solid var(--border);cursor:pointer;font-size:14px';
+    d.textContent = ex.name;
+    d.onclick = ()=>{document.getElementById('editCName').value = ex.name};
+    picker.appendChild(d);
+  });
+  document.getElementById('editCSave').onclick = ()=>{
+    state.counter.name = document.getElementById('editCName').value.trim() || 'Упражнение';
+    const tg = parseInt(document.getElementById('editCTarget').value);
+    state.counter.target = tg>0 ? tg : null;
+    save();
+    renderCounter();
+    closeModal();
+  };
+});
+
+/* ============================================================
+   LIBRARY
+============================================================ */
+let currentFilter = 'all';
+function getAllExercises(){
+  const defaults = DEFAULT_EXERCISES.filter(e=>!state.hiddenDefaults.includes(e.id));
+  const customs = state.customExercises.map(c=>({...c,custom:true}));
+  return [...customs, ...defaults];
+}
+function renderLibrary(){
+  // Фильтры
+  const fr = document.getElementById('libFilters');
+  fr.innerHTML = Object.entries(CATEGORIES).map(([k,v])=>`
+    <button class="filter-chip ${k===currentFilter?'active':''}" data-cat="${k}">${v.ico} ${v.name}</button>
+  `).join('');
+  fr.querySelectorAll('[data-cat]').forEach(b=>{
+    b.addEventListener('click',()=>{
+      currentFilter = b.dataset.cat;
+      renderLibrary();
+    });
+  });
+
+  // Список
+  let list = getAllExercises();
+  if(currentFilter==='custom'){
+    list = list.filter(e=>e.custom);
+  } else if(currentFilter!=='all'){
+    list = list.filter(e=>e.cat===currentFilter);
+  }
+
+  const container = document.getElementById('libList');
+  if(list.length===0){
+    container.innerHTML = `<div class="empty"><div class="ico">📚</div><div>Нет упражнений</div><button class="btn btn-sm btn-primary" style="margin-top:12px" onclick="openAddExercise()">+ Добавить своё</button></div>`;
+    return;
+  }
+
+  container.innerHTML = list.map(ex=>{
+    const videoHtml = ex.videoId
+      ? `<div class="video-wrap"><iframe src="https://www.youtube.com/embed/${escapeAttr(ex.videoId)}" allow="accelerometer;encrypted-media;gyroscope;picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`
+      : '';
+    const searchQ = ex.search || ex.name;
+    return `
+      <div class="exercise-card" data-id="${ex.id}">
+        <div class="ex-head">
+          <div class="ex-name">${escapeHtml(ex.name)}</div>
+          <span class="chip ${ex.cat}">${CATEGORIES[ex.cat]?.name||ex.cat}</span>
+        </div>
+        <div class="ex-desc">${escapeHtml(ex.desc||'')}</div>
+        ${ex.muscles ? `<div style="font-size:12px;color:var(--text-faint);margin-bottom:8px">🎯 ${escapeHtml(ex.muscles)}</div>` : ''}
+        ${videoHtml}
+        ${!ex.videoId ? `<div class="no-video">📺 Видео не добавлено</div>` : ''}
+        <div class="ex-actions">
+          ${!ex.videoId ? `<button class="btn btn-sm btn-ghost" onclick="addVideoToExercise('${ex.id}',${ex.custom||false})">+ Добавить YouTube</button>` : `<button class="btn btn-sm btn-ghost" onclick="addVideoToExercise('${ex.id}',${ex.custom||false})">✎ Сменить видео</button>`}
+          <a class="btn btn-sm btn-ghost" href="https://www.youtube.com/results?search_query=${encodeURIComponent(searchQ)}" target="_blank" rel="noopener">🔍 Искать</a>
+          <button class="btn btn-sm btn-ghost" onclick="useInCounter('${escapeAttr(ex.name)}')">🔢 В счётчик</button>
+          ${ex.custom ? `<button class="btn btn-sm" style="background:rgba(239,68,68,0.15);color:#fca5a5" onclick="deleteCustomEx('${ex.id}')">🗑️</button>` : `<button class="btn btn-sm" style="background:var(--bg-elev);color:var(--text-faint)" onclick="hideDefaultEx('${ex.id}')">🙈</button>`}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function extractYouTubeId(url){
+  if(!url) return null;
+  const patterns = [
+    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
+    /^([a-zA-Z0-9_-]{11})$/
+  ];
+  for(const p of patterns){
+    const m = url.match(p);
+    if(m) return m[1];
+  }
+  return null;
+}
+
+window.addVideoToExercise = function(id, isCustom){
+  const url = prompt('Вставь ссылку на YouTube (или ID видео):\n\nнапример https://youtu.be/XXXXXXXXXXX');
+  if(!url) return;
+  const vid = extractYouTubeId(url.trim());
+  if(!vid){
+    alert('Не распознал ссылку. Нужен формат youtu.be/XXX или youtube.com/watch?v=XXX');
+    return;
+  }
+  if(isCustom){
+    const ex = state.customExercises.find(e=>e.id===id);
+    if(ex){ex.videoId = vid;}
+  } else {
+    // Создаём кастомный оверрайд (копируем дефолт и прячем оригинал)
+    const def = DEFAULT_EXERCISES.find(e=>e.id===id);
+    if(def){
+      const copy = {...def, id:'c_'+Date.now(), videoId:vid, custom:true};
+      state.customExercises.unshift(copy);
+      if(!state.hiddenDefaults.includes(id)) state.hiddenDefaults.push(id);
+    }
+  }
+  save();
+  renderLibrary();
+  toast('Видео добавлено ✓');
+};
+
+window.useInCounter = function(name){
+  state.counter.name = name;
+  state.counter.count = 0;
+  save();
+  switchTab('counter');
+  toast(`Счётчик: ${name}`);
+};
+
+window.deleteCustomEx = function(id){
+  if(!confirm('Удалить упражнение?')) return;
+  state.customExercises = state.customExercises.filter(e=>e.id!==id);
+  save();
+  renderLibrary();
+};
+window.hideDefaultEx = function(id){
+  if(!confirm('Скрыть это упражнение из базы? Можно вернуть в настройках.')) return;
+  if(!state.hiddenDefaults.includes(id)) state.hiddenDefaults.push(id);
+  save();
+  renderLibrary();
+};
+
+function openAddExercise(){
+  openModal(`
+    <h3>Новое упражнение</h3>
+    <label class="field">
+      <span>Название *</span>
+      <input class="input" id="axName" placeholder="Подтягивания с резинкой">
+    </label>
+    <label class="field">
+      <span>Категория</span>
+      <select class="input" id="axCat">
+        <option value="endurance">🔥 Выносливость</option>
+        <option value="back">🏋️ Спина</option>
+        <option value="flex">🧘 Гибкость</option>
+        <option value="office">💼 Офис</option>
+        <option value="core">🎯 Кор</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Описание / техника</span>
+      <textarea class="input" id="axDesc" placeholder="Как делать, на что обратить внимание"></textarea>
+    </label>
+    <label class="field">
+      <span>Мышцы</span>
+      <input class="input" id="axMuscles" placeholder="Широчайшие, бицепс">
+    </label>
+    <label class="field">
+      <span>Ссылка на YouTube (необязательно)</span>
+      <input class="input" id="axVideo" placeholder="https://youtu.be/...">
+    </label>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Отмена</button>
+      <button class="btn btn-primary" id="axSave">Добавить</button>
+    </div>
+  `);
+  document.getElementById('axSave').onclick = ()=>{
+    const name = document.getElementById('axName').value.trim();
+    if(!name){alert('Введи название');return}
+    const vid = extractYouTubeId(document.getElementById('axVideo').value.trim());
+    state.customExercises.unshift({
+      id:'c_'+Date.now(),
+      name,
+      cat:document.getElementById('axCat').value,
+      desc:document.getElementById('axDesc').value.trim(),
+      muscles:document.getElementById('axMuscles').value.trim(),
+      videoId:vid,
+      custom:true,
+    });
+    save();
+    renderLibrary();
+    closeModal();
+    toast('Упражнение добавлено ✓');
+  };
+}
+window.openAddExercise = openAddExercise;
+
+function openExercisePicker(onPick){
+  openModal(`
+    <h3>Выбрать упражнение</h3>
+    <input class="input" id="pickSearch" placeholder="🔍 Поиск..." style="margin-bottom:10px">
+    <div id="pickList" style="max-height:60vh;overflow-y:auto"></div>
+  `);
+  const list = document.getElementById('pickList');
+  function render(q=''){
+    const all = getAllExercises();
+    const filtered = q ? all.filter(e=>e.name.toLowerCase().includes(q.toLowerCase())) : all;
+    list.innerHTML = filtered.map(ex=>`
+      <div style="padding:12px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-weight:600;font-size:14px">${escapeHtml(ex.name)}</div>
+          <div style="font-size:11px;color:var(--text-dim);margin-top:2px">${CATEGORIES[ex.cat]?.name||''}</div>
+        </div>
+        <span style="color:var(--accent)">+</span>
+      </div>
+    `).join('');
+    list.querySelectorAll('div[style*="cursor:pointer"]').forEach((d,i)=>{
+      d.onclick = ()=>onPick(filtered[i]);
+    });
+  }
+  render();
+  document.getElementById('pickSearch').addEventListener('input',e=>render(e.target.value));
+}
+
+/* ============================================================
+   PROGRAMS
+============================================================ */
+function renderPrograms(){
+  const list = document.getElementById('progList');
+  list.innerHTML = Object.entries(PROGRAMS).map(([key,p])=>programCard(p,key,false)).join('');
+
+  const myList = document.getElementById('myProgList');
+  if(state.customPrograms.length===0){
+    myList.innerHTML = `<div class="empty"><div class="ico">⭐</div><div>Своих программ пока нет</div></div>`;
+  } else {
+    myList.innerHTML = state.customPrograms.map((p,i)=>programCard(p,'custom_'+i,true)).join('');
+  }
+
+  list.querySelectorAll('[data-run]').forEach(b=>{
+    b.addEventListener('click',()=>{
+      const key = b.dataset.run;
+      const p = key.startsWith('custom_') ? state.customPrograms[parseInt(key.split('_')[1])] : PROGRAMS[key];
+      if(!p) return;
+      loadProgramIntoTimer(p);
+      switchTab('timer');
+      toast(`Загружено: ${p.name}`);
+    });
+  });
+  list.querySelectorAll('[data-del]').forEach(b=>{
+    b.addEventListener('click',()=>{
+      if(!confirm('Удалить программу?')) return;
+      state.customPrograms.splice(parseInt(b.dataset.del),1);
+      save();
+      renderPrograms();
+    });
+  });
+  myList.querySelectorAll('[data-run]').forEach(b=>{
+    b.addEventListener('click',()=>{
+      const idx = parseInt(b.dataset.run.split('_')[1]);
+      loadProgramIntoTimer(state.customPrograms[idx]);
+      switchTab('timer');
+    });
+  });
+  myList.querySelectorAll('[data-del]').forEach(b=>{
+    b.addEventListener('click',()=>{
+      if(!confirm('Удалить программу?')) return;
+      state.customPrograms.splice(parseInt(b.dataset.del),1);
+      save();
+      renderPrograms();
+    });
+  });
+}
+
+function programCard(p,key,canDel){
+  return `
+    <div class="program-card ${p.featured?'featured':''}">
+      <div class="program-head">
+        <div>
+          <div class="program-name">${p.icon||'💪'} ${escapeHtml(p.name)}</div>
+          <div class="program-meta">${p.exercises.length} упр · ~${estimateProgramMinutes(p)} мин</div>
+        </div>
+      </div>
+      <div style="font-size:13px;color:var(--text-dim);margin-bottom:8px">${escapeHtml(p.desc||'')}</div>
+      <div class="program-exercises">
+        ${p.exercises.map(e=>`<div class="pe"><span>${escapeHtml(e.name)}</span><span class="pe-reps">${escapeHtml(e.reps)}</span></div>`).join('')}
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-primary btn-sm" data-run="${key}" style="flex:1">▶ Запустить</button>
+        ${canDel ? `<button class="btn btn-sm" style="background:rgba(239,68,68,0.15);color:#fca5a5" data-del="${key.split('_')[1]}">🗑️</button>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function estimateProgramMinutes(p){
+  if(p.timer){
+    const t = p.timer;
+    const r = t.exCount * (t.work + t.rest);
+    return Math.round((r*t.rounds + t.roundRest*(t.rounds-1))/60);
+  }
+  return p.exercises.length * 1;
+}
+
+function loadProgramIntoTimer(p){
+  if(p.timer){
+    Object.assign(state.timer, p.timer);
+    state.timer.name = p.name;
+    state.timer.exCount = p.exercises.length;
+    state.timer.exercises = p.exercises.map(e=>e.name);
+  } else {
+    state.timer.name = p.name;
+    state.timer.exCount = p.exercises.length;
+    state.timer.exercises = p.exercises.map(e=>e.name);
+  }
+  save();
+}
+
+document.getElementById('createProg').addEventListener('click',()=>{
+  openModal(`
+    <h3>Новая программа</h3>
+    <label class="field"><span>Название</span><input class="input" id="npName" placeholder="Моя программа"></label>
+    <label class="field"><span>Описание</span><input class="input" id="npDesc" placeholder="Например: функционалка 20 мин"></label>
+    <label class="field"><span>Иконка</span><input class="input" id="npIcon" placeholder="💪" maxlength="2" value="💪"></label>
+    <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">Упражнения (по одному на строку, формат: <b>Название | повторения</b>):</div>
+    <textarea class="input" id="npExList" rows="6" placeholder="Подтягивания | 8 раз&#10;Отжимания | 15 раз&#10;Планка | 45 сек"></textarea>
+    <div class="section-title" style="margin-top:14px">Таймер (опционально)</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+      <label class="field" style="margin:0"><span>Работа (сек)</span><input class="input" type="number" id="npWork" value="40"></label>
+      <label class="field" style="margin:0"><span>Отдых (сек)</span><input class="input" type="number" id="npRest" value="20"></label>
+      <label class="field" style="margin:0"><span>Кругов</span><input class="input" type="number" id="npRounds" value="3"></label>
+      <label class="field" style="margin:0"><span>Между кругами (сек)</span><input class="input" type="number" id="npRoundRest" value="60"></label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Отмена</button>
+      <button class="btn btn-primary" id="npSave">Создать</button>
+    </div>
+  `);
+  document.getElementById('npSave').onclick = ()=>{
+    const name = document.getElementById('npName').value.trim();
+    if(!name){alert('Введи название');return}
+    const lines = document.getElementById('npExList').value.split('\n').map(l=>l.trim()).filter(l=>l);
+    if(lines.length===0){alert('Добавь упражнения');return}
+    const exercises = lines.map(l=>{
+      const [n,r] = l.split('|').map(s=>s.trim());
+      return {name:n,reps:r||''};
+    });
+    state.customPrograms.push({
+      name,
+      desc:document.getElementById('npDesc').value.trim(),
+      icon:document.getElementById('npIcon').value.trim()||'💪',
+      exercises,
+      timer:{
+        work:parseInt(document.getElementById('npWork').value)||40,
+        rest:parseInt(document.getElementById('npRest').value)||20,
+        exCount:exercises.length,
+        rounds:parseInt(document.getElementById('npRounds').value)||3,
+        roundRest:parseInt(document.getElementById('npRoundRest').value)||60,
+      }
+    });
+    save();
+    renderPrograms();
+    closeModal();
+    toast('Программа создана ✓');
+  };
+});
+
+/* ============================================================
+   REMINDERS
+============================================================ */
+const DAY_NAMES = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+function formatDays(days){
+  if(!days||days.length===0) return 'Без расписания';
+  if(days.length===7) return 'Каждый день';
+  if(days.length===5 && days.every(d=>d>=1 && d<=5)) return 'По будням';
+  if(days.length===2 && days.includes(0) && days.includes(6)) return 'По выходным';
+  return days.sort().map(d=>DAY_NAMES[d]).join(', ');
+}
+
+function renderReminders(){
+  const status = document.getElementById('notifStatus');
+  if('Notification' in window){
+    if(Notification.permission==='granted'){
+      status.innerHTML = `<div class="notif-status ok">✓ Уведомления включены</div>`;
+    } else if(Notification.permission==='denied'){
+      status.innerHTML = `<div class="notif-status warn">⚠ Уведомления заблокированы. Разреши их в настройках браузера, чтобы получать напоминания.</div>`;
+    } else {
+      status.innerHTML = `<div class="notif-status warn">⚠ Разреши уведомления, чтобы получать напоминания <button class="btn btn-sm btn-primary" style="margin-left:auto" onclick="requestNotifPerm()">Включить</button></div>`;
+    }
+  } else {
+    status.innerHTML = `<div class="notif-status warn">Браузер не поддерживает уведомления. Напоминания будут показываться только пока открыто приложение.</div>`;
+  }
+
+  const list = document.getElementById('remList');
+  if(state.reminders.length===0){
+    list.innerHTML = `<div class="empty"><div class="ico">🔔</div><div>Напоминаний нет</div><div style="font-size:12px;margin-top:4px">Нажми + чтобы добавить</div></div>`;
+    return;
+  }
+  list.innerHTML = state.reminders.map((r,i)=>`
+    <div class="rem-card">
+      <div class="rem-time">${r.time}</div>
+      <div class="rem-info">
+        <div class="rem-title">${escapeHtml(r.title)}</div>
+        <div class="rem-days">${formatDays(r.days)}</div>
+      </div>
+      <button class="rem-toggle ${r.on?'on':''}" data-idx="${i}"></button>
+      <button class="rem-del" data-del="${i}">×</button>
+    </div>
+  `).join('');
+  list.querySelectorAll('.rem-toggle').forEach(b=>{
+    b.addEventListener('click',()=>{
+      const i = parseInt(b.dataset.idx);
+      state.reminders[i].on = !state.reminders[i].on;
+      save();
+      renderReminders();
+    });
+  });
+  list.querySelectorAll('.rem-del').forEach(b=>{
+    b.addEventListener('click',()=>{
+      if(!confirm('Удалить напоминание?')) return;
+      state.reminders.splice(parseInt(b.dataset.del),1);
+      save();
+      renderReminders();
+    });
+  });
+}
+
+window.requestNotifPerm = async function(){
+  try{
+    const res = await Notification.requestPermission();
+    if(res==='granted') toast('Уведомления включены ✓');
+    renderReminders();
+  }catch(e){}
+};
+
+function openAddReminder(){
+  openModal(`
+    <h3>Новое напоминание</h3>
+    <label class="field">
+      <span>Название</span>
+      <input class="input" id="rNtitle" placeholder="Подтягивания в офисе">
+    </label>
+    <label class="field">
+      <span>Время</span>
+      <input class="input" type="time" id="rNtime" value="08:00">
+    </label>
+    <label class="field">
+      <span>Дни недели</span>
+      <div class="day-toggle" id="rNdays">
+        ${DAY_NAMES.map((d,i)=>`<button type="button" data-day="${i}">${d}</button>`).join('')}
+      </div>
+      <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn btn-sm btn-ghost" id="rNpreset-work">Будни</button>
+        <button class="btn btn-sm btn-ghost" id="rNpreset-all">Каждый день</button>
+        <button class="btn btn-sm btn-ghost" id="rNpreset-we">Выходные</button>
+      </div>
+    </label>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Отмена</button>
+      <button class="btn btn-primary" id="rNsave">Добавить</button>
+    </div>
+  `);
+  const selectedDays = new Set([1,2,3,4,5]); // по умолчанию будни
+  function syncDays(){
+    document.querySelectorAll('#rNdays button').forEach(b=>{
+      b.classList.toggle('on', selectedDays.has(parseInt(b.dataset.day)));
+    });
+  }
+  syncDays();
+  document.querySelectorAll('#rNdays button').forEach(b=>{
+    b.addEventListener('click',()=>{
+      const d = parseInt(b.dataset.day);
+      if(selectedDays.has(d)) selectedDays.delete(d); else selectedDays.add(d);
+      syncDays();
+    });
+  });
+  document.getElementById('rNpreset-work').onclick = ()=>{selectedDays.clear();[1,2,3,4,5].forEach(d=>selectedDays.add(d));syncDays()};
+  document.getElementById('rNpreset-all').onclick = ()=>{selectedDays.clear();[0,1,2,3,4,5,6].forEach(d=>selectedDays.add(d));syncDays()};
+  document.getElementById('rNpreset-we').onclick = ()=>{selectedDays.clear();[0,6].forEach(d=>selectedDays.add(d));syncDays()};
+
+  document.getElementById('rNsave').onclick = ()=>{
+    const title = document.getElementById('rNtitle').value.trim();
+    if(!title){alert('Введи название');return}
+    state.reminders.push({
+      id:Date.now(),
+      title,
+      time:document.getElementById('rNtime').value,
+      days:[...selectedDays],
+      on:true,
+      lastFired:null,
+    });
+    save();
+    renderReminders();
+    closeModal();
+    toast('Напоминание добавлено ✓');
+    if('Notification' in window && Notification.permission==='default'){
+      requestNotifPerm();
+    }
+  };
+}
+window.openAddReminder = openAddReminder;
+
+// Проверка напоминаний каждую минуту
+function checkReminders(){
+  const now = new Date();
+  const hhmm = String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  const day = now.getDay();
+  const todayKey = now.toDateString()+'_'+hhmm;
+  state.reminders.forEach(r=>{
+    if(!r.on) return;
+    if(r.time!==hhmm) return;
+    if(!r.days.includes(day)) return;
+    if(r.lastFired===todayKey) return;
+    r.lastFired = todayKey;
+    save();
+    fireReminder(r);
+  });
+}
+
+function fireReminder(r){
+  if('Notification' in window && Notification.permission==='granted'){
+    try{
+      const n = new Notification('💪 '+r.title, {
+        body:'Время тренировки!',
+        tag:'rem_'+r.id,
+        requireInteraction:false,
+      });
+      n.onclick = ()=>{window.focus();n.close()};
+    }catch(e){}
+  }
+  // Внутриigronoe уведомление
+  toast('🔔 '+r.title);
+  beep(1000,500);
+  vibrate([300,100,300]);
+}
+
+setInterval(checkReminders, 30000);
+
+/* ============================================================
+   УТИЛИТЫ
+============================================================ */
+function escapeHtml(s){
+  if(s==null) return '';
+  return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function escapeAttr(s){return escapeHtml(s)}
+function formatTime(iso){
+  const d = new Date(iso);
+  return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+
+function openModal(html){
+  document.getElementById('modalBody').innerHTML = html;
+  document.getElementById('modal').classList.add('active');
+}
+function closeModal(){
+  document.getElementById('modal').classList.remove('active');
+}
+window.closeModal = closeModal;
+document.getElementById('modal').addEventListener('click',e=>{
+  if(e.target.id==='modal') closeModal();
+});
+
+let toastT = null;
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  if(toastT) clearTimeout(toastT);
+  toastT = setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// Разблокировать аудио контекст после первого тапа (iOS Safari)
+document.addEventListener('touchstart',()=>{
+  if(!audioCtx){
+    try{audioCtx = new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
+  }
+  if(audioCtx && audioCtx.state==='suspended') audioCtx.resume();
+},{once:true,passive:true});
+
+// Инициализация
+switchTab('home');
+checkReminders();
+
+// Регистрация service worker для офлайн
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
