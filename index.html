@@ -1666,8 +1666,102 @@ document.getElementById('createProg').addEventListener('click',()=>{
 });
 
 /* ============================================================
-   REMINDERS
+   REMINDERS — нативные OS-уведомления через Capacitor,
+   с откатом на браузерный Notification API для PWA
 ============================================================ */
+const IS_NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+const LN = IS_NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications
+  ? window.Capacitor.Plugins.LocalNotifications
+  : null;
+
+// Уникальный integer id для нативного уведомления (должен влезать в Java int)
+// r.id — Date.now(), берём остаток, умножаем на 10 и добавляем день недели (0-6)
+function makeNotifId(remId, weekday){
+  return Math.abs((remId % 200000000) * 10 + weekday);
+}
+
+async function nativeRequestPerm(){
+  if(!LN) return false;
+  try{
+    const res = await LN.requestPermissions();
+    return res.display === 'granted';
+  }catch(e){ return false; }
+}
+
+async function nativeScheduleReminder(r){
+  if(!LN || !r.on) return;
+  const [h, m] = r.time.split(':').map(Number);
+  const notifs = (r.days||[]).map(day => ({
+    id: makeNotifId(r.id, day),
+    title: '💪 ' + r.title,
+    body: 'Время тренировки!',
+    schedule: {
+      on: {
+        weekday: day + 1, // JS Sunday=0 → Capacitor Sunday=1
+        hour: h,
+        minute: m,
+      },
+      allowWhileIdle: true,
+    },
+    smallIcon: 'ic_launcher',
+    iconColor: '#f97316',
+    channelId: 'workout-reminders',
+  }));
+  try{
+    await LN.schedule({notifications: notifs});
+  }catch(e){
+    console.error('LN schedule failed', e);
+  }
+}
+
+async function nativeCancelReminder(r){
+  if(!LN) return;
+  const ids = (r.days||[]).map(day => ({id: makeNotifId(r.id, day)}));
+  if(!ids.length) return;
+  try{ await LN.cancel({notifications: ids}); }catch(e){}
+}
+
+// Пересинхронизировать все напоминания с OS — вызывается при старте
+async function nativeSyncAll(){
+  if(!LN) return;
+  try{
+    // Канал уведомлений для Android 8+
+    if(LN.createChannel){
+      await LN.createChannel({
+        id: 'workout-reminders',
+        name: 'Напоминания о тренировке',
+        description: 'Расписание тренировок',
+        importance: 5, // HIGH
+        visibility: 1,
+        vibration: true,
+        sound: null,
+      }).catch(()=>{});
+    }
+    // Отменяем все висящие
+    const pending = await LN.getPending();
+    if(pending && pending.notifications && pending.notifications.length){
+      await LN.cancel({notifications: pending.notifications.map(n=>({id: n.id}))});
+    }
+    // Планируем заново все активные
+    for(const r of state.reminders){
+      if(r.on) await nativeScheduleReminder(r);
+    }
+  }catch(e){ console.error('nativeSyncAll failed', e); }
+}
+
+// Инициализация: запросить разрешения и синхронизировать (с задержкой, чтобы Capacitor успел загрузить плагины)
+if(IS_NATIVE){
+  setTimeout(async ()=>{
+    // Ждём загрузки плагинов
+    if(!window.Capacitor.Plugins.LocalNotifications){
+      console.warn('LocalNotifications plugin not loaded yet');
+      return;
+    }
+    await nativeRequestPerm();
+    await nativeSyncAll();
+  }, 1500);
+}
+
 const DAY_NAMES = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
 function formatDays(days){
   if(!days||days.length===0) return 'Без расписания';
@@ -1679,16 +1773,18 @@ function formatDays(days){
 
 function renderReminders(){
   const status = document.getElementById('notifStatus');
-  if('Notification' in window){
+  if(IS_NATIVE){
+    status.innerHTML = `<div class="notif-status ok">✓ Системные уведомления активны — приходят даже когда приложение закрыто</div>`;
+  } else if('Notification' in window){
     if(Notification.permission==='granted'){
-      status.innerHTML = `<div class="notif-status ok">✓ Уведомления включены</div>`;
+      status.innerHTML = `<div class="notif-status warn">⚠ Web-уведомления работают только пока открыто приложение. Для фоновых уведомлений установи APK с GitHub.</div>`;
     } else if(Notification.permission==='denied'){
-      status.innerHTML = `<div class="notif-status warn">⚠ Уведомления заблокированы. Разреши их в настройках браузера, чтобы получать напоминания.</div>`;
+      status.innerHTML = `<div class="notif-status warn">⚠ Уведомления заблокированы. Разреши их в настройках браузера.</div>`;
     } else {
       status.innerHTML = `<div class="notif-status warn">⚠ Разреши уведомления, чтобы получать напоминания <button class="btn btn-sm btn-primary" style="margin-left:auto" onclick="requestNotifPerm()">Включить</button></div>`;
     }
   } else {
-    status.innerHTML = `<div class="notif-status warn">Браузер не поддерживает уведомления. Напоминания будут показываться только пока открыто приложение.</div>`;
+    status.innerHTML = `<div class="notif-status warn">Браузер не поддерживает уведомления.</div>`;
   }
 
   const list = document.getElementById('remList');
@@ -1708,17 +1804,25 @@ function renderReminders(){
     </div>
   `).join('');
   list.querySelectorAll('.rem-toggle').forEach(b=>{
-    b.addEventListener('click',()=>{
+    b.addEventListener('click', async ()=>{
       const i = parseInt(b.dataset.idx);
-      state.reminders[i].on = !state.reminders[i].on;
+      const r = state.reminders[i];
+      r.on = !r.on;
       save();
       renderReminders();
+      if(IS_NATIVE){
+        if(r.on) await nativeScheduleReminder(r);
+        else await nativeCancelReminder(r);
+      }
     });
   });
   list.querySelectorAll('.rem-del').forEach(b=>{
-    b.addEventListener('click',()=>{
+    b.addEventListener('click', async ()=>{
       if(!confirm('Удалить напоминание?')) return;
-      state.reminders.splice(parseInt(b.dataset.del),1);
+      const i = parseInt(b.dataset.del);
+      const r = state.reminders[i];
+      if(IS_NATIVE) await nativeCancelReminder(r);
+      state.reminders.splice(i, 1);
       save();
       renderReminders();
     });
@@ -1778,24 +1882,39 @@ function openAddReminder(){
   document.getElementById('rNpreset-all').onclick = ()=>{selectedDays.clear();[0,1,2,3,4,5,6].forEach(d=>selectedDays.add(d));syncDays()};
   document.getElementById('rNpreset-we').onclick = ()=>{selectedDays.clear();[0,6].forEach(d=>selectedDays.add(d));syncDays()};
 
-  document.getElementById('rNsave').onclick = ()=>{
+  document.getElementById('rNsave').onclick = async ()=>{
     const title = document.getElementById('rNtitle').value.trim();
     if(!title){alert('Введи название');return}
-    state.reminders.push({
+    const r = {
       id:Date.now(),
       title,
       time:document.getElementById('rNtime').value,
       days:[...selectedDays],
       on:true,
       lastFired:null,
-    });
+    };
+    state.reminders.push(r);
     save();
+
+    // В нативном APK — запрашиваем разрешение и планируем системное уведомление
+    if(IS_NATIVE){
+      const ok = await nativeRequestPerm();
+      if(ok){
+        await nativeScheduleReminder(r);
+        toast('Напоминание запланировано в системе ✓');
+      } else {
+        toast('⚠ Разреши уведомления в настройках Android');
+      }
+    } else {
+      // Web fallback
+      if('Notification' in window && Notification.permission==='default'){
+        requestNotifPerm();
+      }
+      toast('Напоминание добавлено ✓');
+    }
+
     renderReminders();
     closeModal();
-    toast('Напоминание добавлено ✓');
-    if('Notification' in window && Notification.permission==='default'){
-      requestNotifPerm();
-    }
   };
 }
 window.openAddReminder = openAddReminder;
@@ -1834,7 +1953,11 @@ function fireReminder(r){
   vibrate([300,100,300]);
 }
 
-setInterval(checkReminders, 30000);
+// В нативном APK уведомления планируются в Android OS — таймер не нужен.
+// В браузере/PWA — крутим проверку раз в 30 сек.
+if(!IS_NATIVE){
+  setInterval(checkReminders, 30000);
+}
 
 /* ============================================================
    УТИЛИТЫ
