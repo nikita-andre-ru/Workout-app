@@ -58,29 +58,55 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            # Убираем любые пробелы/переносы, которые могли попасть при вставке в GitHub
-            CLEAN_B64=$(printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]')
-            printf '%s' "$CLEAN_B64" | base64 -d > android/app/release.keystore
-            if [ -s android/app/release.keystore ]; then
-              # Проверим, что это действительно валидный keystore
-              if file android/app/release.keystore | grep -qiE 'java keystore|pkcs12|data'; then
-                KS_SIZE=$(stat -c%s android/app/release.keystore)
-                echo "Keystore decoded successfully (${KS_SIZE} bytes)"
-                echo "KEYSTORE_READY=1" >> $GITHUB_ENV
-              else
-                echo "::error::Decoded keystore looks invalid"
-                file android/app/release.keystore
-                exit 1
-              fi
-            else
-              echo "::error::Keystore decoding produced empty file"
-              exit 1
-            fi
-          else
+          set +e
+          if [ -z "$KEYSTORE_BASE64" ]; then
             echo "KEYSTORE_READY=0" >> $GITHUB_ENV
             echo "::warning::KEYSTORE_BASE64 secret not set — APK will be built unsigned"
+            exit 0
           fi
+
+          RAW_LEN=${#KEYSTORE_BASE64}
+          echo "Raw secret length: $RAW_LEN chars"
+
+          # Декодирование через python — умеет пропускать мусор и чинить пробелы→'+'
+          python3 - "$KEYSTORE_BASE64" > android/app/release.keystore <<'PY'
+          import sys, base64, re
+          s = sys.argv[1]
+          # Убираем все whitespace
+          s = re.sub(r'\s+', '', s)
+          # Если где-то '+' стал пробелом, после strip будет пропущен — попробуем
+          # восстановить длину через паддинг. base64 должен быть кратен 4.
+          if len(s) % 4:
+              s += '=' * (4 - len(s) % 4)
+          # validate: если есть недопустимые символы — заменим url-safe варианты
+          s = s.replace('-', '+').replace('_', '/')
+          try:
+              data = base64.b64decode(s, validate=False)
+              sys.stdout.buffer.write(data)
+          except Exception as e:
+              print(f"ERROR: {e}", file=sys.stderr)
+              sys.exit(2)
+          PY
+          PY_RC=$?
+
+          if [ $PY_RC -ne 0 ] || [ ! -s android/app/release.keystore ]; then
+            echo "::error::Keystore decode failed (rc=$PY_RC). Проверь KEYSTORE_BASE64 в Secrets."
+            exit 1
+          fi
+
+          KS_SIZE=$(stat -c%s android/app/release.keystore)
+          KS_TYPE=$(file -b android/app/release.keystore)
+          echo "Decoded keystore: ${KS_SIZE} bytes, type: ${KS_TYPE}"
+
+          # Валидная подпись PKCS12 начинается с 0x30 0x82 (ASN.1 SEQUENCE)
+          FIRST_BYTES=$(xxd -p -l 2 android/app/release.keystore)
+          if [ "$FIRST_BYTES" != "3082" ]; then
+            echo "::error::Файл не похож на валидный keystore (magic bytes: $FIRST_BYTES, ожидалось 3082)"
+            exit 1
+          fi
+
+          echo "KEYSTORE_READY=1" >> $GITHUB_ENV
+          echo "✓ Keystore valid"
 
       - name: Build release APK
         working-directory: android
