@@ -36,7 +36,17 @@ jobs:
       - name: Install npm dependencies
         run: npm ci || npm install
 
-      - name: Prepare web assets (copy to www/)
+      - name: Generate BUILD_ID
+        id: buildid
+        run: |
+          BUILD_ID="build-$(date +'%Y%m%d-%H%M')"
+          BUILD_DATE="$(date +'%Y-%m-%d %H:%M UTC')"
+          echo "BUILD_ID=$BUILD_ID" >> $GITHUB_ENV
+          echo "BUILD_DATE=$BUILD_DATE" >> $GITHUB_ENV
+          echo "build_id=$BUILD_ID" >> $GITHUB_OUTPUT
+          echo "build_date=$BUILD_DATE" >> $GITHUB_OUTPUT
+
+      - name: Prepare web assets (copy to www/ and inject BUILD_ID)
         run: |
           mkdir -p www
           cp index.html www/
@@ -44,6 +54,11 @@ jobs:
           cp manifest.json www/
           cp icon-192.png www/
           cp icon-512.png www/
+          # Подставляем реальные значения вместо плейсхолдеров — app узнает свою сборку
+          sed -i "s|__BUILD_ID__|${BUILD_ID}|g" www/index.html
+          sed -i "s|__BUILD_DATE__|${BUILD_DATE}|g" www/index.html
+          echo "Injected BUILD_ID=$BUILD_ID into www/index.html"
+          grep -E 'build-id|build-date' www/index.html | head -3
 
       - name: Add Android platform
         run: |
@@ -183,22 +198,17 @@ jobs:
           path: workout-app.apk
           retention-days: 30
 
-      - name: Generate release tag
-        id: tag
-        run: |
-          TAG="build-$(date +'%Y%m%d-%H%M')"
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
-          echo "date=$(date +'%Y-%m-%d %H:%M')" >> $GITHUB_OUTPUT
-
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.tag.outputs.tag }}
-          name: Workout App ${{ steps.tag.outputs.tag }}
+          tag_name: ${{ steps.buildid.outputs.build_id }}
+          name: Workout App ${{ steps.buildid.outputs.build_id }}
           body: |
-            Автоматическая сборка APK от ${{ steps.tag.outputs.date }}.
+            Автоматическая сборка APK от ${{ steps.buildid.outputs.build_date }}.
 
-            **Как установить:** скачай `workout-app.apk` ниже и открой на телефоне. Разреши установку из неизвестных источников, если попросит.
+            **Как установить:** скачай `workout-app.apk` ниже и открой на телефоне. Android попросит разрешить установку из неизвестных источников — разреши и установи поверх.
+
+            После установки — приложение само найдёт эту версию при следующем запуске (проверка раз в 6 часов), либо нажми «Проверить сейчас» в настройках ⚙️.
 
             Коммит: ${{ github.sha }}
           files: workout-app.apk

@@ -13,6 +13,9 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="app-version" content="1.0.0">
+<meta name="build-id" content="__BUILD_ID__">
+<meta name="build-date" content="__BUILD_DATE__">
+<meta name="repo" content="nikita-andre-ru/Workout-app">
 <style>
 :root{
   --bg:#0a0e1a;
@@ -393,6 +396,36 @@ label.field > span{display:block;font-size:12px;color:var(--text-dim);margin-bot
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
 .hidden{display:none !important}
+
+/* ---------- Update banner ---------- */
+.update-banner{
+  position:fixed;top:calc(var(--safe-top) + 10px);left:50%;transform:translateX(-50%) translateY(-200%);
+  max-width:460px;width:calc(100% - 24px);
+  background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;
+  padding:12px 16px;border-radius:14px;z-index:400;
+  display:flex;align-items:center;gap:12px;
+  box-shadow:0 15px 40px -10px rgba(249,115,22,0.6);
+  transition:transform 0.35s cubic-bezier(.4,0,.2,1);
+}
+.update-banner.show{transform:translateX(-50%) translateY(0)}
+.update-banner .ub-info{flex:1;min-width:0}
+.update-banner .ub-title{font-weight:700;font-size:14px;line-height:1.2}
+.update-banner .ub-sub{font-size:11px;opacity:0.85;margin-top:2px}
+.update-banner .ub-btn{background:#fff;color:#ea580c;padding:8px 14px;border-radius:999px;font-weight:700;font-size:13px}
+.update-banner .ub-close{color:#fff;opacity:0.8;font-size:20px;padding:4px 6px}
+
+/* Settings UI */
+.setting-row{
+  display:flex;align-items:center;gap:12px;
+  padding:14px;background:var(--bg-card);border:1px solid var(--border);
+  border-radius:12px;margin-bottom:8px;
+}
+.setting-row .s-ico{font-size:22px;width:28px;text-align:center}
+.setting-row .s-info{flex:1;min-width:0}
+.setting-row .s-title{font-weight:600;font-size:14px}
+.setting-row .s-desc{font-size:11px;color:var(--text-dim);margin-top:2px}
+.setting-row .s-value{font-size:12px;color:var(--text-dim);font-variant-numeric:tabular-nums}
+.badge-new{background:var(--success);color:#fff;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;margin-left:6px;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -402,8 +435,18 @@ label.field > span{display:block;font-size:12px;color:var(--text-dim);margin-bot
       <h1 id="pageTitle">Моя тренировка</h1>
       <div class="sub" id="pageSub">Привет! Готов пахать? 💪</div>
     </div>
-    <button class="ico-btn" id="headerAction" style="display:none">⚙️</button>
+    <button class="ico-btn" id="headerAction">⚙️</button>
   </header>
+
+  <div class="update-banner" id="updateBanner">
+    <div style="font-size:22px">🎉</div>
+    <div class="ub-info">
+      <div class="ub-title">Доступна новая версия</div>
+      <div class="ub-sub" id="ubSub">Нажмите «Обновить», чтобы скачать APK</div>
+    </div>
+    <button class="ub-btn" id="ubUpdate">Обновить</button>
+    <button class="ub-close" id="ubClose">✕</button>
+  </div>
 
   <main>
     <!-- HOME -->
@@ -1825,6 +1868,213 @@ function toast(msg){
   t.classList.add('show');
   if(toastT) clearTimeout(toastT);
   toastT = setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+/* ============================================================
+   АВТО-ОБНОВЛЕНИЕ ЧЕРЕЗ GITHUB RELEASES
+============================================================ */
+const REPO = document.querySelector('meta[name="repo"]')?.content || '';
+const CURRENT_BUILD = document.querySelector('meta[name="build-id"]')?.content || 'dev';
+const BUILD_DATE = document.querySelector('meta[name="build-date"]')?.content || '';
+const APP_VERSION = document.querySelector('meta[name="app-version"]')?.content || '1.0.0';
+const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // раз в 6 часов
+
+if(!state.updates) state.updates = { autoCheck:true, lastCheck:0, dismissedBuild:null };
+
+async function checkForUpdate(manual=false){
+  if(!REPO || CURRENT_BUILD === '__BUILD_ID__' || CURRENT_BUILD === 'dev'){
+    if(manual) toast('Это dev-сборка, обновления отключены');
+    return null;
+  }
+  try{
+    const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+      headers:{'Accept':'application/vnd.github.v3+json'},
+      cache:'no-store'
+    });
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const data = await res.json();
+    state.updates.lastCheck = Date.now();
+    save();
+
+    const latestTag = data.tag_name || '';
+    // Теги вида build-20261209-0945 корректно сравниваются как строки
+    const hasUpdate = latestTag && latestTag !== CURRENT_BUILD && latestTag > CURRENT_BUILD;
+
+    if(hasUpdate){
+      const apk = (data.assets||[]).find(a=>a.name.endsWith('.apk'));
+      const apkUrl = apk ? apk.browser_download_url : data.html_url;
+      // Показываем плашку, если не задизмиссили эту версию
+      if(manual || state.updates.dismissedBuild !== latestTag){
+        showUpdateBanner(latestTag, apkUrl, data.published_at);
+      }
+      if(manual) toast('Найдена новая версия! 🎉');
+      return {tag:latestTag, url:apkUrl, publishedAt:data.published_at};
+    } else {
+      if(manual) toast('У вас последняя версия ✓');
+      return null;
+    }
+  } catch(e){
+    if(manual) toast('Не удалось проверить: '+e.message);
+    return null;
+  }
+}
+
+function showUpdateBanner(tag, apkUrl, publishedAt){
+  const banner = document.getElementById('updateBanner');
+  const date = publishedAt ? new Date(publishedAt) : null;
+  const dateStr = date ? date.toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}) : tag;
+  document.getElementById('ubSub').textContent = 'Сборка от ' + dateStr;
+  document.getElementById('ubUpdate').onclick = ()=>{
+    // Открываем APK в браузере — Android предложит скачать и установить
+    window.open(apkUrl, '_blank');
+    toast('Скачивается APK… откройте файл для установки');
+  };
+  document.getElementById('ubClose').onclick = ()=>{
+    banner.classList.remove('show');
+    state.updates.dismissedBuild = tag;
+    save();
+  };
+  banner.classList.add('show');
+}
+
+// Авто-проверка при запуске
+setTimeout(()=>{
+  if(state.updates.autoCheck && (Date.now() - state.updates.lastCheck) > CHECK_INTERVAL_MS){
+    checkForUpdate(false);
+  }
+}, 2000);
+
+/* ============================================================
+   НАСТРОЙКИ (шестерёнка в шапке)
+============================================================ */
+document.getElementById('headerAction').addEventListener('click', openSettings);
+
+function openSettings(){
+  const buildLabel = CURRENT_BUILD === '__BUILD_ID__' ? 'dev' : CURRENT_BUILD;
+  const dateLabel = BUILD_DATE && BUILD_DATE !== '__BUILD_DATE__' ? BUILD_DATE : '—';
+
+  openModal(`
+    <h3>⚙️ Настройки</h3>
+
+    <div class="section-title" style="margin-top:0">О приложении</div>
+    <div class="setting-row">
+      <div class="s-ico">📱</div>
+      <div class="s-info">
+        <div class="s-title">Версия <span style="color:var(--text-dim);font-weight:500">${APP_VERSION}</span></div>
+        <div class="s-desc">${buildLabel} · ${dateLabel}</div>
+      </div>
+    </div>
+
+    <div class="section-title">Обновления</div>
+    <div class="setting-row">
+      <div class="s-ico">🔄</div>
+      <div class="s-info">
+        <div class="s-title">Проверить сейчас</div>
+        <div class="s-desc">Опрос GitHub Releases</div>
+      </div>
+      <button class="btn btn-sm btn-primary" id="setCheckNow">Проверить</button>
+    </div>
+    <div class="setting-row">
+      <div class="s-ico">⚡</div>
+      <div class="s-info">
+        <div class="s-title">Авто-проверка при запуске</div>
+        <div class="s-desc">Раз в 6 часов, тихо</div>
+      </div>
+      <button class="rem-toggle ${state.updates.autoCheck?'on':''}" id="setAutoCheck"></button>
+    </div>
+    <div class="setting-row">
+      <div class="s-ico">🕐</div>
+      <div class="s-info">
+        <div class="s-title">Последняя проверка</div>
+        <div class="s-desc">${state.updates.lastCheck ? new Date(state.updates.lastCheck).toLocaleString('ru-RU') : 'ещё не было'}</div>
+      </div>
+    </div>
+
+    <div class="section-title">Данные</div>
+    <div class="setting-row">
+      <div class="s-ico">📤</div>
+      <div class="s-info">
+        <div class="s-title">Экспортировать данные</div>
+        <div class="s-desc">Скачать JSON с историей, упражнениями, напоминаниями</div>
+      </div>
+      <button class="btn btn-sm btn-ghost" id="setExport">Скачать</button>
+    </div>
+    <div class="setting-row">
+      <div class="s-ico">📥</div>
+      <div class="s-info">
+        <div class="s-title">Импортировать</div>
+        <div class="s-desc">Восстановить из ранее скачанного JSON</div>
+      </div>
+      <button class="btn btn-sm btn-ghost" id="setImport">Загрузить</button>
+    </div>
+    <div class="setting-row" style="border-color:rgba(239,68,68,0.3)">
+      <div class="s-ico">⚠️</div>
+      <div class="s-info">
+        <div class="s-title" style="color:#fca5a5">Сбросить всё</div>
+        <div class="s-desc">Удалить все данные приложения</div>
+      </div>
+      <button class="btn btn-sm" style="background:rgba(239,68,68,0.2);color:#fca5a5" id="setReset">Сброс</button>
+    </div>
+
+    <div style="text-align:center;margin-top:16px;font-size:11px;color:var(--text-faint)">
+      <a href="https://github.com/${REPO}" target="_blank" style="color:var(--text-dim);text-decoration:none">github.com/${REPO}</a>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-ghost btn-full" onclick="closeModal()">Закрыть</button>
+    </div>
+  `);
+
+  document.getElementById('setCheckNow').onclick = async ()=>{
+    document.getElementById('setCheckNow').textContent = 'Проверяю…';
+    await checkForUpdate(true);
+    closeModal();
+  };
+  document.getElementById('setAutoCheck').onclick = ()=>{
+    state.updates.autoCheck = !state.updates.autoCheck;
+    save();
+    document.getElementById('setAutoCheck').classList.toggle('on', state.updates.autoCheck);
+  };
+  document.getElementById('setExport').onclick = ()=>{
+    const blob = new Blob([JSON.stringify(state,null,2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `workout-backup-${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(url), 1000);
+    toast('Файл экспортирован ✓');
+  };
+  document.getElementById('setImport').onclick = ()=>{
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'application/json,.json';
+    input.onchange = e=>{
+      const f = e.target.files[0];
+      if(!f) return;
+      const r = new FileReader();
+      r.onload = ev=>{
+        try{
+          const imported = JSON.parse(ev.target.result);
+          if(!confirm('Заменить все текущие данные на импортированные?')) return;
+          Object.assign(state, imported);
+          save();
+          toast('Данные импортированы ✓');
+          closeModal();
+          setTimeout(()=>location.reload(), 500);
+        }catch(err){ toast('Ошибка: '+err.message); }
+      };
+      r.readAsText(f);
+    };
+    input.click();
+  };
+  document.getElementById('setReset').onclick = ()=>{
+    if(!confirm('Удалить ВСЕ данные? Это действие нельзя отменить.')) return;
+    if(!confirm('Точно? Все напоминания, история, кастомные упражнения — всё пропадёт.')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    toast('Данные сброшены');
+    setTimeout(()=>location.reload(), 800);
+  };
 }
 
 // Разблокировать аудио контекст после первого тапа (iOS Safari)
