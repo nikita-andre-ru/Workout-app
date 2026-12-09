@@ -68,28 +68,61 @@ jobs:
           RAW_LEN=${#KEYSTORE_BASE64}
           echo "Raw secret length: $RAW_LEN chars"
 
-          # Декодирование через python — выкидываем ВСЁ, что не входит в алфавит base64
-          # (юникод-мусор из буфера, невидимые символы, whitespace и т.п.)
+          # Декодирование через python с умным извлечением base64 для PKCS12.
+          # PKCS12 keystore ВСЕГДА начинается с байтов 0x30 0x82 -> в base64 это "MII".
+          # Ищем в секрете самую длинную подстроку, начинающуюся с MII, которая
+          # декодируется в валидный PKCS12 (первые байты 30 82).
           python3 - > android/app/release.keystore << 'PY'
           import sys, os, base64, re
           raw = os.environ.get('KEYSTORE_BASE64', '')
-          # кодируем в latin-1 чтобы не падать на не-ASCII, потом фильтруем
-          raw_bytes = raw.encode('utf-8', errors='replace').decode('utf-8', errors='ignore')
-          # Оставляем только символы алфавита base64 (включая url-safe)
-          clean = re.sub(r'[^A-Za-z0-9+/=_-]', '', raw_bytes)
-          # url-safe → standard
+          # нормализуем в ascii, игнорируя юникод-мусор
+          ascii_only = raw.encode('ascii', errors='ignore').decode('ascii')
+          # оставляем только алфавит base64 (включая url-safe -_)
+          clean = re.sub(r'[^A-Za-z0-9+/=_-]', '', ascii_only)
+          # url-safe -> standard
           clean = clean.replace('-', '+').replace('_', '/')
-          # паддинг
-          if len(clean) % 4:
-              clean += '=' * (4 - len(clean) % 4)
-          print(f"Cleaned base64 length: {len(clean)} (expected ~3694)", file=sys.stderr)
-          try:
-              data = base64.b64decode(clean, validate=False)
+          print(f"Pre-cleaned length: {len(clean)}", file=sys.stderr)
+
+          # Ищем все подстроки, которые начинаются с MII (PKCS12/PKCS#7 ASN.1)
+          # и берём самую длинную, которая декодируется в данные с magic 30 82
+          candidates = []
+          for m in re.finditer(r'MII', clean):
+              start = m.start()
+              # Берём от этой позиции до конца, обрезая до кратного 4
+              substr = clean[start:]
+              # Убираем всё после последнего валидного base64 символа подряд
+              substr = re.sub(r'=+.*$', lambda x: '=' * x.group(0).count('='), substr)
+              # Пробуем разные длины: до первого вхождения "MII" далее, или до конца
+              for end_len in sorted({len(substr)} | {i for i in range(len(substr), 4, -4)})[:50]:
+                  trial = substr[:end_len]
+                  # паддинг
+                  if len(trial) % 4:
+                      trial += '=' * (4 - len(trial) % 4)
+                  try:
+                      data = base64.b64decode(trial, validate=False)
+                      if len(data) > 100 and data[:2] == b'\x30\x82':
+                          candidates.append((len(data), data, len(trial)))
+                          break  # первая валидная длина для этой стартовой позиции
+                  except Exception:
+                      continue
+
+          if candidates:
+              # Выбираем самый большой валидный keystore
+              candidates.sort(key=lambda x: -x[0])
+              size, data, b64len = candidates[0]
               sys.stdout.buffer.write(data)
-              print(f"Decoded {len(data)} bytes", file=sys.stderr)
-          except Exception as e:
-              print(f"ERROR: {e}", file=sys.stderr)
-              sys.exit(2)
+              print(f"✓ Found valid keystore: {size} bytes from {b64len} base64 chars", file=sys.stderr)
+          else:
+              # Fallback: тупо декодируем всё что есть
+              if len(clean) % 4:
+                  clean += '=' * (4 - len(clean) % 4)
+              try:
+                  data = base64.b64decode(clean, validate=False)
+                  sys.stdout.buffer.write(data)
+                  print(f"Fallback decode: {len(data)} bytes (magic: {data[:2].hex() if data else 'empty'})", file=sys.stderr)
+              except Exception as e:
+                  print(f"ERROR: {e}", file=sys.stderr)
+                  sys.exit(2)
           PY
           PY_RC=$?
 
