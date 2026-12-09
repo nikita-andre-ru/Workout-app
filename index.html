@@ -1713,11 +1713,12 @@ async function nativeTestNotification(){
       notifications: [{
         id: 999999,
         title: '💪 Тест уведомлений',
-        body: 'Если ты это видишь — всё работает! Напоминания будут приходить так же.',
+        body: 'Если ты это видишь на экране блокировки — всё работает!',
         schedule: { at: triggerAt, allowWhileIdle: true },
         smallIcon: 'ic_launcher',
         iconColor: '#f97316',
-        channelId: 'workout-reminders',
+        channelId: NOTIF_CHANNEL,
+        autoCancel: true,
       }]
     });
     toast('Уведомление придёт через 10 сек. Закрой приложение!');
@@ -1725,6 +1726,8 @@ async function nativeTestNotification(){
     toast('Ошибка: ' + e.message);
   }
 }
+
+const NOTIF_CHANNEL = 'workout-reminders-v3'; // новый ID = свежие настройки, старые игнорируются
 
 async function nativeScheduleReminder(r){
   if(!LN || !r.on) return;
@@ -1743,7 +1746,10 @@ async function nativeScheduleReminder(r){
     },
     smallIcon: 'ic_launcher',
     iconColor: '#f97316',
-    channelId: 'workout-reminders',
+    channelId: NOTIF_CHANNEL,
+    // sound не указываем — наследуется из канала (системный звук)
+    // ongoing: false — закрывается тапом
+    autoCancel: true,
   }));
   try{
     await LN.schedule({notifications: notifs});
@@ -1765,15 +1771,22 @@ async function nativeSyncAll(){
   try{
     // Канал уведомлений для Android 8+
     if(LN.createChannel){
+      // Удаляем старые каналы с кривыми настройками (sound:null блокировал heads-up)
+      for(const oldId of ['workout-reminders', 'workout-reminders-v2']){
+        try{ await LN.deleteChannel({ id: oldId }); }catch(e){}
+      }
+      // Создаём свежий с правильными настройками
       await LN.createChannel({
-        id: 'workout-reminders',
+        id: NOTIF_CHANNEL,
         name: 'Напоминания о тренировке',
         description: 'Расписание тренировок',
-        importance: 5, // HIGH
-        visibility: 1,
+        importance: 5,       // IMPORTANCE_MAX — heads-up даже на экране блокировки
+        visibility: 1,       // VISIBILITY_PUBLIC — показывать содержимое на lock screen
         vibration: true,
-        sound: null,
-      }).catch(()=>{});
+        lights: true,
+        lightColor: '#F97316',
+        // sound НЕ указан → Android использует системный звук уведомлений
+      }).catch((e)=>console.error('createChannel failed', e));
     }
     // Отменяем все висящие
     const pending = await LN.getPending();
