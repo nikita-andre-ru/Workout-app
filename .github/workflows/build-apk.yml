@@ -110,8 +110,15 @@ jobs:
               # Выбираем самый большой валидный keystore
               candidates.sort(key=lambda x: -x[0])
               size, data, b64len = candidates[0]
+              # Обрезаем ровно по длине ASN.1 SEQUENCE: 30 82 LL LL <length bytes>
+              if len(data) >= 4 and data[:2] == b'\x30\x82':
+                  asn1_len = int.from_bytes(data[2:4], 'big')
+                  total = 4 + asn1_len
+                  if len(data) >= total:
+                      data = data[:total]
+                      print(f"Trimmed to ASN.1 length: {total} bytes", file=sys.stderr)
               sys.stdout.buffer.write(data)
-              print(f"✓ Found valid keystore: {size} bytes from {b64len} base64 chars", file=sys.stderr)
+              print(f"✓ Keystore ready: {len(data)} bytes", file=sys.stderr)
           else:
               # Fallback: тупо декодируем всё что есть
               if len(clean) % 4:
