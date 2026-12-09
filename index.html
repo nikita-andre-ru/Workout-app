@@ -939,11 +939,7 @@ function renderHome(){
 // Быстрый запуск программы с главной
 document.querySelectorAll('[data-program]').forEach(btn=>{
   btn.addEventListener('click',()=>{
-    const p = PROGRAMS[btn.dataset.program];
-    if(!p) return;
-    loadProgramIntoTimer(p);
-    switchTab('timer');
-    toast(`Загружена программа: ${p.name}`);
+    showProgramPreview(btn.dataset.program);
   });
 });
 
@@ -1539,12 +1535,7 @@ function renderPrograms(){
 
   list.querySelectorAll('[data-run]').forEach(b=>{
     b.addEventListener('click',()=>{
-      const key = b.dataset.run;
-      const p = key.startsWith('custom_') ? state.customPrograms[parseInt(key.split('_')[1])] : PROGRAMS[key];
-      if(!p) return;
-      loadProgramIntoTimer(p);
-      switchTab('timer');
-      toast(`Загружено: ${p.name}`);
+      showProgramPreview(b.dataset.run);
     });
   });
   list.querySelectorAll('[data-del]').forEach(b=>{
@@ -1557,9 +1548,7 @@ function renderPrograms(){
   });
   myList.querySelectorAll('[data-run]').forEach(b=>{
     b.addEventListener('click',()=>{
-      const idx = parseInt(b.dataset.run.split('_')[1]);
-      loadProgramIntoTimer(state.customPrograms[idx]);
-      switchTab('timer');
+      showProgramPreview(b.dataset.run);
     });
   });
   myList.querySelectorAll('[data-del]').forEach(b=>{
@@ -1600,6 +1589,120 @@ function estimateProgramMinutes(p){
     return Math.round((r*t.rounds + t.roundRest*(t.rounds-1))/60);
   }
   return p.exercises.length * 1;
+}
+
+// Найти упражнение из базы по имени — точное совпадение, затем без скобок
+function findLibraryExercise(name){
+  if(!name) return null;
+  const all = getAllExercises();
+  let ex = all.find(e => e.name === name);
+  if(ex) return ex;
+  // Пробуем убрать суффиксы вроде «(левая)», «(×2)»
+  const cleaned = name.replace(/\s*\([^)]*\)/g, '').trim();
+  if(cleaned !== name){
+    ex = all.find(e => e.name === cleaned);
+    if(ex) return ex;
+  }
+  return null;
+}
+
+// Превью программы с возможностью редактирования перед запуском
+function showProgramPreview(programKey){
+  let source;
+  if(programKey.startsWith('custom_')){
+    source = state.customPrograms[parseInt(programKey.split('_')[1])];
+  } else {
+    source = PROGRAMS[programKey];
+  }
+  if(!source) return;
+  // Глубокая копия — редактируем черновик, оригинал программы не трогаем
+  const draft = JSON.parse(JSON.stringify(source));
+  if(!draft.timer) draft.timer = {work:40, rest:20, exCount:draft.exercises.length, rounds:3, roundRest:60};
+
+  function render(){
+    openModal(`
+      <h3 style="margin-bottom:4px">${draft.icon||'💪'} ${escapeHtml(draft.name)}</h3>
+      <div style="color:var(--text-dim);font-size:13px;margin-bottom:14px">${escapeHtml(draft.desc||'')}</div>
+
+      <div class="section-title" style="margin:0 0 8px">Упражнения · <span id="pvCount">${draft.exercises.length}</span></div>
+      <div id="pvList"></div>
+
+      <button class="btn btn-ghost btn-full btn-sm" id="pvAdd" style="margin-top:8px">+ Добавить из базы</button>
+
+      <div class="section-title">Параметры таймера</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;color:var(--text-dim);background:var(--bg-elev);border-radius:10px;padding:10px">
+        <div>Работа: <b style="color:var(--text)">${draft.timer.work} сек</b></div>
+        <div>Отдых: <b style="color:var(--text)">${draft.timer.rest} сек</b></div>
+        <div>Кругов: <b style="color:var(--text)">${draft.timer.rounds}</b></div>
+        <div>Между кругами: <b style="color:var(--text)">${draft.timer.roundRest} сек</b></div>
+      </div>
+      <div style="font-size:11px;color:var(--text-faint);margin-top:6px;text-align:center">Таймер можно подкрутить в разделе «Таймер» перед стартом</div>
+
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeModal()">Отмена</button>
+        <button class="btn btn-primary" id="pvStart" style="flex:2">▶ Начать тренировку</button>
+      </div>
+    `);
+    renderList();
+    document.getElementById('pvAdd').onclick = () => {
+      openExercisePicker((ex) => {
+        draft.exercises.push({name: ex.name, reps: '45 сек'});
+        render(); // re-render превью с добавленным
+      });
+    };
+    document.getElementById('pvStart').onclick = () => {
+      if(draft.exercises.length === 0){
+        toast('Добавь хотя бы одно упражнение');
+        return;
+      }
+      draft.timer.exCount = draft.exercises.length;
+      loadProgramIntoTimer(draft);
+      closeModal();
+      switchTab('timer');
+      toast(`Загружено: ${draft.name}`);
+    };
+  }
+
+  function renderList(){
+    const list = document.getElementById('pvList');
+    document.getElementById('pvCount').textContent = draft.exercises.length;
+    if(draft.exercises.length === 0){
+      list.innerHTML = `<div style="color:var(--text-dim);text-align:center;padding:16px;font-size:13px;background:var(--bg-elev);border-radius:10px">Список пуст. Добавь упражнения.</div>`;
+      return;
+    }
+    list.innerHTML = draft.exercises.map((ex, i) => {
+      const lib = findLibraryExercise(ex.name);
+      const desc = lib?.desc || '';
+      const muscles = lib?.muscles || '';
+      const searchQ = encodeURIComponent(lib?.search || ex.name);
+      const videoLink = lib?.videoId
+        ? `<a href="https://youtu.be/${lib.videoId}" target="_blank" style="color:var(--accent);text-decoration:none">▶ Видео</a>`
+        : `<a href="https://youtube.com/results?search_query=${searchQ}" target="_blank" style="color:var(--text-dim);text-decoration:none">🔍 Найти видео</a>`;
+
+      return `
+        <div style="background:var(--bg-elev);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:6px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <div style="width:24px;height:24px;background:var(--bg-card);color:var(--accent);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">${i+1}</div>
+            <div style="flex:1;font-weight:600;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis">${escapeHtml(ex.name)}</div>
+            <span style="color:var(--accent);font-weight:600;font-size:12px;white-space:nowrap">${escapeHtml(ex.reps||'')}</span>
+            <button style="background:transparent;padding:4px 6px;color:var(--danger);font-size:16px;border:none;cursor:pointer" data-rm="${i}" title="Убрать">✕</button>
+          </div>
+          ${desc ? `<div style="font-size:12px;color:var(--text-dim);line-height:1.4;margin-top:6px;padding-left:32px">${escapeHtml(desc)}</div>` : ''}
+          <div style="padding-left:32px;margin-top:6px;display:flex;gap:12px;font-size:11px">
+            ${muscles ? `<span style="color:var(--text-faint)">🎯 ${escapeHtml(muscles)}</span>` : ''}
+            ${videoLink}
+          </div>
+        </div>`;
+    }).join('');
+    list.querySelectorAll('[data-rm]').forEach(b => {
+      b.onclick = () => {
+        draft.exercises.splice(parseInt(b.dataset.rm), 1);
+        renderList();
+      };
+    });
+  }
+
+  render();
 }
 
 function loadProgramIntoTimer(p){
