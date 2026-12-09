@@ -2251,24 +2251,41 @@ async function checkForUpdate(manual=false){
     if(manual) toast('Dev-сборка, обновления только из APK');
     return null;
   }
+
+  // Ставим lastCheck ДО запроса — чтобы при ошибке не долбить API повторно.
+  // При успехе он всё равно обновится (та же дата).
+  state.updates.lastCheck = Date.now();
+  save();
+
   try{
     const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
-      headers:{'Accept':'application/vnd.github.v3+json'},
+      headers:{
+        'Accept':'application/vnd.github+json',
+        'X-GitHub-Api-Version':'2022-11-28'
+      },
       cache:'no-store'
     });
+
+    if(res.status === 403 || res.status === 429){
+      // Rate limit — у мобильных операторов часто общий IP (CGNAT), лимит 60/час на IP
+      const reset = res.headers.get('x-ratelimit-reset');
+      const resetTime = reset ? new Date(parseInt(reset)*1000).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : 'через час';
+      if(manual) showRateLimitError(resetTime);
+      // Не пытаемся снова следующие 30 минут
+      state.updates.lastCheck = Date.now() - CHECK_INTERVAL_MS + (30 * 60 * 1000);
+      save();
+      return null;
+    }
+
     if(!res.ok) throw new Error('HTTP '+res.status);
     const data = await res.json();
-    state.updates.lastCheck = Date.now();
-    save();
 
     const latestTag = data.tag_name || '';
-    // Теги вида build-20261209-0945 корректно сравниваются как строки
     const hasUpdate = latestTag && latestTag !== CURRENT_BUILD && latestTag > CURRENT_BUILD;
 
     if(hasUpdate){
       const apk = (data.assets||[]).find(a=>a.name.endsWith('.apk'));
       const apkUrl = apk ? apk.browser_download_url : data.html_url;
-      // Показываем плашку, если не задизмиссили эту версию
       if(manual || state.updates.dismissedBuild !== latestTag){
         showUpdateBanner(latestTag, apkUrl, data.published_at);
       }
@@ -2279,9 +2296,47 @@ async function checkForUpdate(manual=false){
       return null;
     }
   } catch(e){
-    if(manual) toast('Не удалось проверить: '+e.message);
+    if(manual){
+      // Показываем модалку с объяснением и кнопкой открыть релизы в браузере
+      showUpdateErrorFallback(e.message);
+    }
     return null;
   }
+}
+
+function showRateLimitError(resetTime){
+  openModal(`
+    <h3>⏳ Лимит GitHub API</h3>
+    <div style="color:var(--text-dim);font-size:13px;line-height:1.5;margin-bottom:14px">
+      GitHub ограничивает 60 запросов в час на IP, а мобильные операторы используют один IP на многих пользователей — так что лимит иногда выжран чужими запросами.
+    </div>
+    <div style="background:var(--bg-elev);border-radius:10px;padding:12px;margin-bottom:14px;font-size:13px">
+      🕐 Попробуй снова после ${escapeHtml(resetTime)}
+    </div>
+    <div style="font-size:13px;color:var(--text-dim);margin-bottom:12px">
+      Или открой страницу релизов в браузере — она не использует API и всегда работает:
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Закрыть</button>
+      <button class="btn btn-primary" style="flex:2" onclick="window.open('https://github.com/${REPO}/releases/latest','_blank');closeModal()">🌐 Открыть релизы</button>
+    </div>
+  `);
+}
+
+function showUpdateErrorFallback(err){
+  openModal(`
+    <h3>⚠️ Не удалось проверить</h3>
+    <div style="color:var(--text-dim);font-size:13px;margin-bottom:12px">
+      Ошибка: ${escapeHtml(err)}
+    </div>
+    <div style="font-size:13px;color:var(--text-dim);margin-bottom:14px">
+      Открой страницу релизов в браузере — там всегда свежий APK:
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Закрыть</button>
+      <button class="btn btn-primary" style="flex:2" onclick="window.open('https://github.com/${REPO}/releases/latest','_blank');closeModal()">🌐 Открыть релизы</button>
+    </div>
+  `);
 }
 
 function showUpdateBanner(tag, apkUrl, publishedAt){
